@@ -1,0 +1,32 @@
+{
+  "name": "solana-arbitrage-dashboard",
+  "version": "1.0.0",
+  "description": "Advanced Solana Arbitrage Execution Platform — Frontend UI + Backend Engine",
+  "main": "src/engine.ts",
+  "scripts": {
+    "build": "tsc",
+    "build:frontend": "echo 'Frontend is static, no build needed'",
+    "vercel-build": "echo 'Vercel static deployment ready'",
+    "start:engine": "ts-node src/engine.ts",
+    "start:frontend": "npx serve . -p 3000",
+    "dev": "concurrently \"npm run start:engine\" \"npm run start:frontend\""
+  },
+  "keywords": ["solana", "arbitrage", "defi", "trading-bot", "jito", "mev"],
+  "license": "MIT",
+  "dependencies": {
+    "@solana/web3.js": "^1.87.0",
+    "@solana/spl-token": "^0.3.8",
+    "cross-fetch": "^4.0.0",
+    "ws": "^8.16.0",
+    "dotenv": "^16.4.1",
+    "bs58": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.2",
+    "@types/node": "^20.11.5",
+    "@types/ws": "^8.5.10",
+    "concurrently": "^8.2.2",
+    "serve": "^14.2.1"
+  }
+}

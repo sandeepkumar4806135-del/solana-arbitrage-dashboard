@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "TradingView Alert Bridge",
+  "version": "1.0.0",
+  "description": "Captures TradingView alert popups and forwards them to a local paper trading server.",
+
+  "permissions": [
+    "storage"
+  ],
+
+  "host_permissions": [
+    "https://*.tradingview.com/*"
+  ],
+
+  "content_scripts": [
+    {
+      "matches": ["https://*.tradingview.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

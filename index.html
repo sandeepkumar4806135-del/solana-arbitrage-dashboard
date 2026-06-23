@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solana Arbitrage Dashboard — Crypto Arbitrage Execution Platform</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    /* ── Base Reset & Dark Theme ── */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-base: #0B0E14;
+      --bg-elevated: #11141b;
+      --bg-raised: #181c25;
+      --border-subtle: rgba(255,255,255,0.05);
+      --border-medium: rgba(255,255,255,0.09);
+      --text-primary: #e9edf0;
+      --text-secondary: #788396;
+      --text-tertiary: #4a5568;
+      --accent-profit: #10B981;
+      --accent-loss: #EF4444;
+      --accent-warn: #F59E0B;
+      --accent-info: #60a5fa;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a3340; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3d4a5e; }
+    .sidebar {
+      width: 220px;
+      min-width: 220px;
+      background: linear-gradient(180deg, #0f1219 0%, #0B0E14 100%);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 40;
+    }
+    .sidebar-brand {
+      padding: 18px 16px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sidebar-nav {
+      flex: 1;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border: 1px solid transparent;
+      user-select: none;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.03); color: var(--text-primary); border-color: var(--border-subtle); }
+    .nav-item.active { background: rgba(99,102,241,0.08); color: #a5b4fc; border-color: rgba(99,102,241,0.25); }
+    .nav-item i { width: 18px; text-align: center; font-size: 14px; }
+    .sidebar-footer { padding: 10px 12px; border-top: 1px solid var(--border-subtle); font-size: 10px; color: var(--text-tertiary); text-align: center; }
+    .main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .top-header { background: var(--bg-elevated); border-bottom: 1px solid var(--border-subtle); padding: 10px 16px; position: sticky; top: 0; z-index: 30; }
+    .glass { background: var(--bg-raised); border: 1px solid var(--border-medium); border-radius: 12px; padding: 16px 18px; }
+    #terminal-log { font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 11px; line-height: 1.55; background: #06080b; border-radius: 8px; padding: 10px 12px; height: 160px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; border: 1px solid var(--border-subtle); color: #b0c4d8; }
+    #terminal-log .txn-ok { color: #4ade80; }
+    #terminal-log .txn-err { color: #f87171; }
+    #terminal-log .txn-warn { color: #facc15; }
+    #terminal-log .txn-info { color: #60a5fa; }
+    #terminal-log .txn-profit { color: #c084fc; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .data-table th { text-align: left; padding: 6px 10px; color: var(--text-secondary); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; font-size: 10px; border-bottom: 1px solid var(--border-medium); white-space: nowrap; }
+    .data-table td { padding: 6px 10px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; font-size: 11px; }
+    .data-table tr { transition: background 0.15s; }
+    .data-table tr:hover { background: rgba(255,255,255,0.015); }
+    .flash-green { animation: flashGreen 0.6s ease-out; }
+    @keyframes flashGreen { 0% { background: rgba(74, 222, 128, 0.15); } 100% { background: transparent; } }
+    .badge-live { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.25); }
+    .badge-paused { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.25); }
+    .badge-success { background: rgba(16,185,129,0.12); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.20); }
+    .badge-warning { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid rgba(245,158,11,0.20); }
+    .badge-error { background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.20); }
+    .badge-info { background: rgba(96,165,250,0.12); color: #93c5fd; border: 1px solid rgba(96,165,250,0.20); }
+    .badge-direct { background: rgba(96,165,250,0.12); color: #93c5fd; border: 1px solid rgba(96,165,250,0.20); }
+    .badge-multihop { background: rgba(192,132,252,0.12); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.20); }
+    .badge-triangular { background: rgba(110,231,183,0.12); color: #a7f3d0; border: 1px solid rgba(110,231,183,0.20); }
+    .badge-arb { background: rgba(99,102,241,0.12); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.25); }
+    .cfg-input { background: #13181e; border: 1px solid #232b36; border-radius: 6px; padding: 6px 10px; color: var(--text-primary); font-size: 12px; width: 80px; text-align: right; }
+    .cfg-input:focus { border-color: #6366f1; outline: none; }
+    .cfg-input-wide { width: 120px; text-align: left; }
+    .cfg-input[type="number"] { -moz-appearance: textfield; }
+    .cfg-input[type="number"]::-webkit-outer-spin-button,
+    .cfg-input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .cfg-select { background: #13181e; border: 1px solid #232b36; border-radius: 6px; padding: 5px 8px; color: var(--text-primary); font-size: 12px; }
+    .metric-up { color: var(--accent-profit); }
+    .metric-down { color: var(--accent-loss); }
+    .metric-label { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .wallet-addr { font-family: 'JetBrains Mono', monospace; font-size: 11px; background: #13181e; padding: 2px 10px; border-radius: 20px; border: 1px solid #232b36; color: #b0c4d8; }
+    .toggle-track { width: 40px; height: 22px; border-radius: 11px; background: #2a3340; cursor: pointer; transition: background 0.25s; position: relative; flex-shrink: 0; }
+    .toggle-track.active { background: #6366f1; }
+    .toggle-thumb { width: 18px; height: 18px; border-radius: 50%; background: #e9edf0; position: absolute; top: 2px; left: 2px; transition: left 0.25s; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+    .toggle-track.active .toggle-thumb { left: 20px; }
+    .health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .health-dot.ok { background: var(--accent-profit); }
+    .health-dot.warn { background: var(--accent-warn); }
+    .health-dot.err { background: var(--accent-loss); }
+    .solscan-link { color: var(--accent-info); text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+    .solscan-link:hover { text-decoration: underline; }
+    .depth-bar { height: 6px; border-radius: 3px; transition: width 0.35s ease; }
+    .depth-bid { background: var(--accent-profit); }
+    .depth-ask { background: var(--accent-loss); }
+    .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.25); border-top-color: rgba(255,255,255,0.9); border-radius: 9999px; animation: spin 0.75s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spread-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 9999px; font-size: 10px; font-family: 'JetBrains Mono', monospace; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03); white-space: nowrap; }
+    .spread-chip.bad { color: #fca5a5; border-color: rgba(239,68,68,0.35); background: rgba(239,68,68,0.10); }
+    .spread-chip.mid { color: #fbbf24; border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.10); }
+    .spread-chip.good { color: #6ee7b7; border-color: rgba(16,185,129,0.35); background: rgba(16,185,129,0.10); }
+    .depth-bars { background: #1a1f26; border: 1px solid rgba(255,255,255,0.06); border-radius: 999px; height: 6px; overflow: hidden; position: relative; }
+    .depth-bars .b { position: absolute; left: 0; top: 0; bottom: 0; }
+    .depth-bars .a { position: absolute; right: 0; top: 0; bottom: 0; }
+    .depth-bars .b.bid { background: var(--accent-profit); }
+    .depth-bars .a.ask { background: var(--accent-loss); }
+    .card-arb { border: 1px solid rgba(255,255,255,0.09); background: rgba(255,255,255,0.02); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .card-arb .arb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .card-arb .arb-title { font-weight: 700; font-size: 12px; letter-spacing: 0.02em; }
+    .card-arb .arb-sub { font-size: 10px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; }
+    .arb-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+    .arb-metric { display: flex; flex-direction: column; gap: 2px; }
+    .arb-metric .k { font-size: 9px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .arb-metric .v { font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #e9edf0; }
+    .sim-btn { position: relative; overflow: hidden; }
+    .sim-btn[disabled] { opacity: 0.6; cursor: not-allowed; }
+    .outcome-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 10px; font-family: 'JetBrains Mono', monospace; }
+    .outcome-ok { color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); background: rgba(16,185,129,0.10); }
+    .outcome-err { color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); background: rgba(239,68,68,0.10); }
+    .route-cell { padding: 5px 7px; border-radius: 6px; text-align: center; font-family: 'JetBrains Mono', monospace; }
+    .route-cell.high { background: rgba(16,185,129,0.12); color: var(--accent-profit); }
+    .route-cell.med { background: rgba(245,158,11,0.10); color: var(--accent-warn); }
+    .route-cell.low { background: rgba(239,68,68,0.10); color: var(--accent-loss); }
+    .jito-checkbox { accent-color: #6366f1; width: 15px; height: 15px; cursor: pointer; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .ticker-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .ticker-item { display: flex; align-items: baseline; gap: 6px; font-size: 11px; white-space: nowrap; }
+    .ticker-item .ticker-value { font-weight: 600; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+    @media (max-width: 1024px) { .sidebar { width: 56px; min-width: 56px; } .nav-item span, .sidebar-brand div, .sidebar-footer { display: none; } .nav-item { justify-content: center; padding: 12px 0; } .nav-item i { margin: 0; } .sidebar-brand { justify-content: center; padding: 14px 0; } .sidebar-brand i { margin: 0; } }
+    @media (max-width: 640px) { .top-header { padding: 8px 10px; } .glass { padding: 10px 12px; } }
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <i class="fa-brands fa-solana text-2xl text-purple-400"></i>
+      <div>
+        <div class="text-xs font-semibold tracking-tight">Arb Dashboard</div>
+        <div class="text-[9px] text-[#4a5568]">Solana · v2.0</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <div class="nav-item active" data-panel="dashboard"><i class="fa-solid fa-radar text-indigo-400"></i><span>Dashboard</span></div>
+      <div class="nav-item" data-panel="trading"><i class="fa-solid fa-route text-purple-400"></i><span>Trading Logic</span></div>
+      <div class="nav-item" data-panel="wallet"><i class="fa-regular fa-wallet text-emerald-400"></i><span>Wallet Manager</span></div>
+      <div class="nav-item" data-panel="ledger"><i class="fa-solid fa-book text-amber-400"></i><span>Historic Ledger</span></div>
+      <div class="nav-item" data-panel="config"><i class="fa-solid fa-sliders text-cyan-400"></i><span>Bot Config</span></div>
+    </nav>
+    <div class="sidebar-footer">v2.0 · Local Engine</div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <div class="main-area">
+    <header class="top-header">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 mr-auto">
+          <i class="fa-brands fa-solana text-xl text-purple-400 md:hidden"></i>
+        </div>
+        <div class="ticker-bar">
+          <div class="ticker-item"><span class="metric-label">Today's Profit</span><span class="ticker-value metric-up" id="tickerProfit">+$0.00</span></div>
+          <div class="ticker-item"><span class="metric-label">Total Executions</span><span class="ticker-value" id="tickerExecutions">0</span></div>
+          <div class="ticker-item"><span class="metric-label">Win Rate</span><span class="ticker-value" id="tickerWinRate">0.0%</span></div>
+          <div class="ticker-item"><span class="metric-label">Avg Spread Captured</span><span class="ticker-value" id="tickerAvgSpread">0.00%</span></div>
+        </div>
+        <button id="statusToggleBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer border-0 transition-all" style="background:#065f46;color:#6ee7b7;border:1px solid rgba(74,222,128,0.2);">
+          <span class="w-2 h-2 rounded-full inline-block" id="statusDot" style="background:#4ade80;"></span><span id="statusLabel">Live</span>
+          <i class="fa-solid fa-chevron-down text-[10px] opacity-60"></i>
+        </button>
+        <div class="hidden md:flex items-center gap-2 text-xs">
+          <i class="fa-regular fa-wallet text-purple-400"></i>
+          <span class="wallet-addr" id="walletDisplay">7xv...3k9a</span>
+          <span class="text-[#4a5568]">|</span>
+          <span><span class="text-[#4a5568]">SOL</span> <strong id="walletSol">12.45</strong></span>
+          <span><span class="text-[#4a5568]">USDC</span> <strong id="walletUsdc">2,340.80</strong></span>
+        </div>
+        <div class="hidden lg:flex items-center gap-2">
+          <i class="fa-solid fa-database text-indigo-300 text-xs"></i>
+          <select id="rpcNodeSelect" class="cfg-select">
+            <option value="triton" selected>Mainnet (Triton)</option>
+            <option value="helius">Mainnet (Helius)</option>
+            <option value="public">Mainnet (Public)</option>
+            <option value="devnet">Devnet</option>
+          </select>
+        </div>
+        <div class="hidden sm:flex items-center gap-1.5 text-xs whitespace-nowrap" title="Toggle Paper Trading">
+          <i class="fa-solid fa-flask text-cyan-400"></i>
+          <span class="text-[#788396]">Paper</span>
+          <div id="paperToggle" class="toggle-track" role="button" tabindex="0"><div class="toggle-thumb"></div></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 p-3 md:p-4">
+
+      <!-- PANEL A - DASHBOARD -->
+      <section class="tab-panel active" id="panel-dashboard">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div class="xl:col-span-2 glass">
+            <div class="mb-4">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-chart-candlestick text-emerald-400"></i> Dashboard Live Charts</h3>
+                <div class="text-[10px] text-[#788396]">Selected Pair: <span class="font-mono" id="selectedPairLabel">SOL/USDC</span></div>
+              </div>
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                <div class="glass" style="padding:12px;">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="text-xs font-semibold text-[#e9edf0]">OHLC Candlesticks</div>
+                    <div class="flex items-center gap-2"><span class="spread-chip good"><span class="w-2 h-2 rounded-full inline-block" style="background:#10B981"></span> Spread % (dual axis)</span></div>
+                  </div>
+                  <div style="position:relative; height:220px;"><canvas id="priceCandleChart"></canvas></div>
+                  <div class="flex items-center justify-between mt-2 text-[10px] text-[#788396]"><span>Dual-axis overlay:</span><span class="font-mono" id="spreadOverlayVal">0.00%</span></div>
+                </div>
+                <div class="glass" style="padding:12px;">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="text-xs font-semibold text-[#e9edf0]">Live Spread Monitor (4 Exchanges)</div>
+                    <span class="text-[10px] text-[#788396]" id="spreadMonitorLastUpdate">updating…</span>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="data-table" style="min-width:520px;">
+                      <thead><tr><th>Exchange</th><th>Spread</th><th>Bid Depth</th><th>Ask Depth</th></tr></thead>
+                      <tbody id="spreadMonitorBody"><tr><td colspan="4" class="text-center text-[#4a5568] text-xs py-6">Loading spread monitor…</td></tr></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-radar text-indigo-400"></i> Real-Time Opportunity Scanner</h2>
+              <div class="flex items-center gap-3">
+                <span class="text-[10px] text-[#788396]" id="scannerLastUpdate">updating…</span>
+                <span class="text-[10px] text-[#788396]">| Ops: <strong id="oppCount" class="text-white">0</strong></span>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="data-table">
+                <thead><tr><th>Pair</th><th>Route Type</th><th>Raydium</th><th>Orca</th><th>Spread %</th><th>Price Impact %</th><th>Priority Fee (CU)</th><th>Est. Profit</th><th>Status</th></tr></thead>
+                <tbody id="scannerBody"><tr><td colspan="9" class="text-center text-[#4a5568] text-xs py-6">Loading market data…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="flex flex-col gap-4">
+            <div class="glass flex-1">
+              <h2 class="text-sm font-semibold mb-2 flex items-center gap-2"><i class="fa-solid fa-chart-line text-emerald-400"></i> P&L Performance</h2>
+              <span class="text-[10px] text-[#788396]" id="chartTimeLabel">real-time</span>
+              <div style="position:relative; height:180px;"><canvas id="pnlChart"></canvas></div>
+            </div>
+            <div class="glass" style="flex:0 0 auto;">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-terminal text-amber-400"></i> Activity Log</h2>
+                <button id="clearTerminalBtn" class="text-[10px] text-[#788396] hover:text-white transition-colors bg-transparent border-0 cursor-pointer"><i class="fa-regular fa-trash-can mr-1"></i>Clear</button>
+              </div>
+              <div id="terminal-log"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL B - TRADING LOGIC -->
+      <section class="tab-panel" id="panel-trading">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div class="xl:col-span-2 glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-route text-purple-400"></i> Arbitrage Routing Matrix</h2>
+            <div class="overflow-x-auto">
+              <table class="data-table text-center" style="min-width:500px;">
+                <thead><tr><th>Route</th><th>Type</th><th>Pool Count</th><th>Est. Spread</th><th>Liquidity Score</th><th>Confidence</th></tr></thead>
+                <tbody id="routingMatrixBody"><tr><td colspan="6" class="text-center text-[#4a5568] text-xs py-4">Building routing matrix…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="flex flex-col gap-4">
+            <div class="glass">
+              <h2 class="text-xs font-semibold mb-2 flex items-center gap-2"><i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Arbitrage Execution (Risk/Reward 1:3+)</h2>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div><div class="flex items-center justify-between text-[10px] text-[#788396] mb-1"><span>Gas Network</span><span class="font-mono" id="gasNetworkLabel">mainnet</span></div><select id="gasNetworkSelect" class="cfg-select w-full text-xs"><option value="mainnet" selected>Mainnet</option><option value="jito">Jito Bundles</option><option value="low">Low Congestion</option></select></div>
+                <div><div class="flex items-center justify-between text-[10px] text-[#788396] mb-1"><span>Maker Fee</span><span class="font-mono" id="makerFeeVal">0.05%</span></div><input type="range" id="makerFeeSlider" min="0" max="0.30" step="0.01" value="0.05" /></div>
+                <div><div class="flex items-center justify-between text-[10px] text-[#788396] mb-1"><span>Taker Fee</span><span class="font-mono" id="takerFeeVal">0.20%</span></div><input type="range" id="takerFeeSlider" min="0" max="0.60" step="0.01" value="0.20" /></div>
+                <div class="space-y-2">
+                  <div class="flex justify-between text-[10px] text-[#788396]"><span>Est. Net Profit</span><span class="font-mono" id="calcNetProfit">+$0.0000</span></div>
+                  <div class="flex justify-between text-[10px] text-[#788396]"><span>Fees Deducted</span><span class="font-mono" id="calcFeesDeducted">$0.0000</span></div>
+                  <div class="flex justify-between text-[10px] text-[#788396]"><span>Risk/Reward Tag</span><span class="font-mono" id="riskRewardTag">—</span></div>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[#232b36] mt-3">
+                <div class="flex items-center justify-between mb-2"><h3 class="text-[11px] font-semibold flex items-center gap-2"><i class="fa-solid fa-layer-group text-emerald-400"></i> Setup Cards</h3><span class="text-[10px] text-[#788396]" id="arbCardsLastUpdate">updating…</span></div>
+                <div id="arbSetupCards" class="space-y-3"><div class="text-xs text-[#788396]">Waiting for setups…</div></div>
+              </div>
+            </div>
+            <div class="glass">
+              <h2 class="text-xs font-semibold mb-2 flex items-center gap-2"><i class="fa-solid fa-ban text-red-400"></i> Blacklist Controls</h2>
+              <div class="space-y-2">
+                <div class="flex gap-2"><input id="blacklistPoolInput" class="cfg-input cfg-input-wide" type="text" placeholder="Pool address" /><button id="blacklistPoolBtn" class="px-2 py-1 rounded text-xs bg-red-700/30 hover:bg-red-700/50 border-0 cursor-pointer text-white"><i class="fa-solid fa-ban"></i></button></div>
+                <div class="flex gap-2"><input id="blacklistMintInput" class="cfg-input cfg-input-wide" type="text" placeholder="Mint address" /><button id="blacklistMintBtn" class="px-2 py-1 rounded text-xs bg-red-700/30 hover:bg-red-700/50 border-0 cursor-pointer text-white"><i class="fa-solid fa-ban"></i></button></div>
+                <div id="blacklistTags" class="flex flex-wrap gap-1"></div>
+              </div>
+            </div>
+            <div class="glass">
+              <h2 class="text-xs font-semibold mb-2 flex items-center gap-2"><i class="fa-solid fa-chart-bar text-indigo-400"></i> Order Flow Depth</h2>
+              <div class="text-[11px] space-y-2">
+                <div class="flex justify-between"><span class="text-[#788396]">Bid Depth</span><span class="font-mono" id="bidDepthVal">0 SOL</span></div>
+                <div class="depth-bars"><div class="b bid" id="bidDepthBar" style="width:50%"></div></div>
+                <div class="flex justify-between"><span class="text-[#788396]">Ask Depth</span><span class="font-mono" id="askDepthVal">0 SOL</span></div>
+                <div class="depth-bars"><div class="a ask" id="askDepthBar" style="width:50%"></div></div>
+                <div class="flex justify-between"><span class="text-[#788396]">Spread</span><span class="font-mono" id="depthSpread">0.00%</span></div>
+                <div class="flex justify-between"><span class="text-[#788396]">Bid/Ask Ratio</span><span class="font-mono" id="depthRatio">0.00</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Open Orders Table (for Trading Logic sim execution) -->
+        <div class="glass mt-4">
+          <h2 class="text-sm font-semibold mb-2 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-indigo-400"></i> Open Orders</h2>
+          <div class="overflow-x-auto">
+            <table class="data-table">
+              <thead><tr><th>Time</th><th>Route</th><th>RR Ratio</th><th>Side</th><th>Status</th></tr></thead>
+              <tbody id="openOrdersBody"><tr><td colspan="5" class="text-center text-[#4a5568] text-xs py-4">No open orders</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════ -->
+      <!--  PANEL C — WALLET MANAGER (SECTION 3)                         -->
+      <!-- ═══════════════════════════════════════════════════════════════ -->
+      <section class="tab-panel" id="panel-wallet" aria-label="Wallet Manager">
+        <div class="glass mb-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-coins text-amber-400"></i> Total Portfolio Value</h2>
+            <div class="flex items-center gap-3">
+              <span class="text-xs text-[#788396]">24h Change:</span>
+              <span class="font-mono text-sm metric-up" id="portfolioValue">$12,450.32</span>
+              <span class="text-xs font-mono metric-up" id="portfolioChange">+2.34%</span>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div class="glass"><h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-regular fa-wallet text-purple-400"></i> Wallet Manager</h2>
+            <div class="space-y-3">
+              <div class="flex items-center justify-between"><span class="text-xs text-[#788396]">Connected Wallet</span><span class="wallet-addr" id="walletDisplay2">7xv...3k9a</span></div>
+              <div class="flex items-center justify-between"><span class="text-xs text-[#788396]">Balance (SOL)</span><span class="font-mono text-sm" id="walletSol2">12.45</span></div>
+              <div class="flex items-center justify-between"><span class="text-xs text-[#788396]">Balance (USDC)</span><span class="font-mono text-sm" id="walletUsdc2">2,340.80</span></div>
+              <div class="flex items-center justify-between"><span class="text-xs text-[#788396]">Balance (BONK)</span><span class="font-mono text-sm" id="walletBonk">125,432.00</span></div>
+              <div class="pt-2 border-t border-[#232b36]">
+                <h3 class="text-xs font-semibold mb-2 text-[#b0c4d8]"><i class="fa-regular fa-paper-plane mr-1"></i>Transfer / Withdraw</h3>
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="transferTokenSelect" class="cfg-select text-xs"><option value="SOL">SOL</option><option value="USDC">USDC</option><option value="BONK">BONK</option></select>
+                  <input id="transferAmount" class="cfg-input" type="number" step="0.01" placeholder="Amount" style="width:auto;text-align:left;" />
+                  <input id="transferAddress" class="cfg-input col-span-2" type="text" placeholder="Recipient address" style="width:auto;text-align:left;" />
+                  <button id="transferBtn" class="col-span-2 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 transition-colors border-0 cursor-pointer"><i class="fa-regular fa-paper-plane mr-1"></i>Transfer</button>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-[#232b36]">
+                <div class="flex items-center justify-between"><span class="text-xs text-[#788396]">Local Keypair Mode</span><span class="badge-warning text-[10px] px-2 py-0.5 rounded-full">Read-Only</span></div>
+                <p class="text-[10px] text-[#788396] mt-1">Set BOT_PRIVATE_KEY in .env for signing capability</p>
+              </div>
+            </div>
+          </div>
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-link text-cyan-400"></i> Connected Wallets</h2>
+            <div class="space-y-2" id="connectedWalletsList"></div>
+            <div class="mt-3 pt-2 border-t border-[#232b36]">
+              <div class="text-[10px] text-[#788396] mb-1">API Connections</div>
+              <div class="space-y-1" id="apiStatusList"></div>
+            </div>
+          </div>
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-database text-indigo-300"></i> RPC Node Configuration</h2>
+            <div class="space-y-3">
+              <table class="data-table">
+                <thead><tr><th>Node</th><th>Status</th><th>Latency</th><th>Slot</th><th>Cluster</th></tr></thead>
+                <tbody>
+                  <tr><td class="text-xs">Triton</td><td><span class="health-dot ok" id="rpcDot1"></span></td><td class="font-mono text-xs" id="rpcLat1">42ms</td><td class="font-mono text-xs" id="rpcSlot1">245,678,901</td><td><span class="badge-info text-[10px] px-1.5 py-0.5 rounded">Mainnet</span></td></tr>
+                  <tr><td class="text-xs">Helius</td><td><span class="health-dot ok" id="rpcDot2"></span></td><td class="font-mono text-xs" id="rpcLat2">38ms</td><td class="font-mono text-xs" id="rpcSlot2">245,678,901</td><td><span class="badge-info text-[10px] px-1.5 py-0.5 rounded">Mainnet</span></td></tr>
+                  <tr><td class="text-xs">Public</td><td><span class="health-dot warn" id="rpcDot3"></span></td><td class="font-mono text-xs" id="rpcLat3">120ms</td><td class="font-mono text-xs" id="rpcSlot3">245,678,890</td><td><span class="badge-info text-[10px] px-1.5 py-0.5 rounded">Mainnet</span></td></tr>
+                </tbody>
+              </table>
+              <div class="flex items-center justify-between text-xs"><span class="text-[#788396]">Active Endpoint</span><span class="font-mono" id="activeRpcLabel">Mainnet-Beta (Triton)</span></div>
+              <div class="flex items-center justify-between text-xs"><span class="text-[#788396]">Cluster</span><span id="clusterLabel">mainnet-beta</span></div>
+              <div class="flex items-center justify-between text-xs"><span class="text-[#788396]">Health Score</span><span class="text-emerald-400" id="healthScore">98%</span></div>
+              <button id="refreshRpcBtn" class="w-full py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 transition-colors border-0 cursor-pointer mt-1"><i class="fa-solid fa-rotate mr-1"></i>Refresh RPC Status</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4">
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-chart-pie text-purple-400"></i> Liquidity Asset Allocation</h2>
+            <div style="position:relative; height:240px;"><canvas id="walletDonutChart"></canvas></div>
+          </div>
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-paper-plane text-indigo-400"></i> Fund Transfer Simulator</h2>
+            <div class="space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <select id="simTokenSelect" class="cfg-select text-xs"><option value="SOL">SOL</option><option value="USDC">USDC</option><option value="BONK">BONK</option></select>
+                <input id="simAmount" class="cfg-input" type="number" step="0.01" placeholder="Amount" style="width:auto;text-align:left;" />
+                <select id="simFromExchange" class="cfg-select text-xs"><option value="Binance">Binance</option><option value="Coinbase">Coinbase</option><option value="Raydium">Raydium</option></select>
+                <select id="simToExchange" class="cfg-select text-xs"><option value="Jupiter">Jupiter</option><option value="Orca">Orca</option><option value="Wallet">Wallet</option></select>
+              </div>
+              <div class="text-xs text-[#788396] space-y-1">
+                <div class="flex justify-between"><span>Network Fee (est.)</span><span class="font-mono" id="simNetworkFee">$0.0025</span></div>
+                <div class="flex justify-between"><span>Exchange Fee</span><span class="font-mono" id="simExchangeFee">$0.15</span></div>
+                <div class="flex justify-between"><span>Estimated Arrival</span><span class="font-mono" id="simArrival">~2 min</span></div>
+                <div class="flex justify-between pt-1 border-t border-[#232b36]"><span class="text-white">Total Cost</span><span class="font-mono text-indigo-300" id="simTotalCost">$0.1525</span></div>
+              </div>
+              <button id="simTransferBtn" class="w-full py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 transition-colors border-0 cursor-pointer"><i class="fa-solid fa-bolt mr-1"></i>Execute Transfer</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════ -->
+      <!--  PANEL D — HISTORIC LEDGER (SECTION 4)                         -->
+      <!-- ═══════════════════════════════════════════════════════════════ -->
+      <section class="tab-panel" id="panel-ledger" aria-label="Historic Ledger">
+        <div class="glass">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-book text-amber-400"></i> Historical Transaction Ledger</h2>
+            <div class="flex items-center gap-3">
+              <span class="text-[10px] text-[#788396]">Total Trades: <strong id="ledgerTradeCount">0</strong></span>
+              <span class="text-[10px] text-[#788396]">Success: <strong id="ledgerSuccessCount" class="text-emerald-400">0</strong></span>
+              <span class="text-[10px] text-[#788396]">Failed: <strong id="ledgerFailCount" class="text-red-400">0</strong></span>
+              <button id="clearLedgerBtn" class="text-[10px] text-[#788396] hover:text-white transition-colors bg-transparent border-0 cursor-pointer"><i class="fa-regular fa-trash-can mr-1"></i>Clear</button>
+            </div>
+          </div>
+
+          <!-- Filters + CSV Export Button -->
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <select id="ledgerFilterDateRange" class="cfg-select text-xs">
+              <option value="all">All Dates</option><option value="today">Today</option><option value="week">Last 7 Days</option><option value="month">Last 30 Days</option>
+            </select>
+            <select id="ledgerFilterPair" class="cfg-select text-xs">
+              <option value="all">All Pairs</option><option value="SOL/USDC">SOL/USDC</option><option value="BONK/SOL">BONK/SOL</option><option value="JUP/USDC">JUP/USDC</option><option value="RAY/SOL">RAY/SOL</option>
+            </select>
+            <select id="ledgerFilterExchange" class="cfg-select text-xs">
+              <option value="all">All Exchanges</option><option value="Raydium">Raydium</option><option value="Orca">Orca</option><option value="Jupiter">Jupiter</option>
+            </select>
+            <select id="ledgerFilterOutcome" class="cfg-select text-xs">
+              <option value="all">All Outcomes</option><option value="Confirmed">Success</option><option value="Failed">Failed</option><option value="Pending">Pending</option>
+            </select>
+            <button id="csvExportBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 transition-colors border-0 cursor-pointer text-white">
+              <i class="fa-solid fa-download mr-1"></i>CSV Export
+            </button>
+          </div>
+
+          <!-- Extended Trade Table -->
+          <div class="overflow-x-auto">
+            <table class="data-table" style="min-width:1100px;">
+              <thead>
+                <tr>
+                  <th>Date</th><th>Pair</th><th>Type</th><th>Buy Exchange</th><th>Buy Price</th><th>Sell Exchange</th><th>Sell Price</th><th>Gross Profit</th><th>Fees</th><th>Net Profit</th><th>RR Ratio</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerBody">
+                <tr><td colspan="12" class="text-center text-[#4a5568] text-xs py-6">No trades recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex items-center justify-between mt-3 text-[10px] text-[#4a5568]">
+            <span><i class="fa-solid fa-filter mr-1"></i>Filter: All trades</span>
+            <span>Records linked to Solscan explorer</span>
+          </div>
+        </div>
+
+        <!-- Cumulative P&L Equity Curve -->
+        <div class="glass mt-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-chart-area text-indigo-400"></i> Cumulative P&L Equity Curve</h3>
+            <span class="text-[10px] text-[#788396]" id="equityChartLabel">24h rolling</span>
+          </div>
+          <div style="position:relative; height:220px;"><canvas id="equityCurveChart"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════ -->
+      <!--  PANEL E — BOT CONFIG (SECTION 5)                             -->
+      <!-- ═══════════════════════════════════════════════════════════════ -->
+      <section class="tab-panel" id="panel-config">
+        <!-- Master On/Off Toggle Row -->
+        <div class="glass mb-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <i class="fa-solid fa-power-off text-xl" id="masterToggleIcon" style="color:#4a5568;transition:color 0.3s;"></i>
+              <div>
+                <h2 class="text-sm font-semibold">Bot Master Control</h2>
+                <p class="text-[10px] text-[#788396]" id="masterToggleDesc">Click to toggle bot engine on/off</p>
+              </div>
+            </div>
+        <div class="flex items-center gap-3">
+          <span id="masterToggleStatus" class="text-xs font-mono" style="color:#788396;">OFF</span>
+          <div id="masterToggle" class="toggle-track" role="button" tabindex="0" style="cursor:pointer;">
+            <div class="toggle-thumb"></div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-3 text-[10px] text-[#788396] border-t border-[#232b36] pt-3">
+            <span><i class="fa-regular fa-clock mr-1"></i>Uptime: <strong id="configUptime" class="font-mono text-white">0s</strong></span>
+            <span><i class="fa-solid fa-gauge-high mr-1"></i>Engine State: <strong id="configEngineState" class="font-mono text-emerald-400">Idle</strong></span>
+            <span><i class="fa-solid fa-arrow-right-arrow-left mr-1"></i>Active Ops: <strong id="configActiveOps" class="font-mono text-white">0</strong></span>
+          </div>
+        </div>
+
+        <!-- 3-column grid config -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+
+          <!-- Column 1: Basic Configuration & Operational Sliders -->
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-sliders text-indigo-400"></i> Basic Configuration</h2>
+
+            <!-- Min Spread -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Min Spread %</span>
+                <span class="font-mono text-indigo-300" id="spreadVal">0.62</span>
+              </div>
+              <input type="range" id="spreadSlider" min="0.10" max="3.00" step="0.01" value="0.62" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Max Position Size -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Max Position Size (SOL)</span>
+                <span class="font-mono text-indigo-300" id="posSizeVal">2.5</span>
+              </div>
+              <input type="range" id="posSizeSlider" min="0.5" max="10.0" step="0.1" value="2.5" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Slippage -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Slippage %</span>
+                <span class="font-mono text-indigo-300" id="slippageVal">0.50</span>
+              </div>
+              <input type="range" id="slippageSlider" min="0.10" max="5.00" step="0.01" value="0.50" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Max Price Impact -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Max Price Impact %</span>
+                <span class="font-mono text-indigo-300" id="priceImpactVal">3.0</span>
+              </div>
+              <input type="range" id="priceImpactSlider" min="0.5" max="10.0" step="0.1" value="3.0" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Fee Strategy -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Fee Strategy</span>
+              </div>
+              <select id="feeStrategySelect" class="cfg-select w-full text-xs">
+                <option value="market">Market (dynamic)</option>
+                <option value="custom">Custom (manual CU)</option>
+                <option value="conservative">Conservative</option>
+              </select>
+            </div>
+
+            <!-- Custom Fee (shown when custom strategy) -->
+            <div id="customFeeRow" class="mb-3" style="display:none;">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Custom Priority CU</span>
+                <span class="font-mono text-indigo-300" id="customFeeVal">10,000</span>
+              </div>
+              <input type="range" id="customFeeSlider" min="1000" max="100000" step="1000" value="10000" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Jito Integration -->
+            <div class="mb-3 pt-2 border-t border-[#232b36]">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="text-[#788396]"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i>Jito Bundles</span>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="jitoCheckbox" class="jito-checkbox" />
+                  <span id="jitoLabel" class="text-xs font-mono" style="color:#788396;">Disabled</span>
+                </label>
+              </div>
+              <div id="jitoConfigRow" style="display:none;">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-[#788396]">Jito Tip (SOL)</span>
+                  <span class="font-mono text-indigo-300" id="jitoTipVal">0.000010</span>
+                </div>
+                <input type="range" id="jitoTipSlider" min="0.000001" max="0.000100" step="0.000001" value="0.000010" class="w-full" style="accent-color:#6366f1;" />
+              </div>
+            </div>
+
+            <!-- Auto-Execution Toggle -->
+            <div class="flex items-center justify-between pt-2 border-t border-[#232b36]">
+              <span class="text-xs text-[#788396]"><i class="fa-solid fa-robot mr-1"></i>Auto-Execution</span>
+              <div id="autoToggle" class="toggle-track active" role="button" tabindex="0" style="cursor:pointer;">
+                <div class="toggle-thumb"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Risk & Circuit Breakers -->
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-shield-halved text-emerald-400"></i> Risk & Circuit Breakers</h2>
+
+            <!-- Max Daily Loss -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Max Daily Loss (SOL)</span>
+                <span class="font-mono text-red-400" id="riskMaxDailyLossVal">0.50</span>
+              </div>
+              <input type="range" id="riskMaxDailyLoss" min="0.05" max="5.00" step="0.05" value="0.50" class="w-full" style="accent-color:#EF4444;" />
+            </div>
+
+            <!-- Max Consecutive Losses -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Max Consecutive Losses</span>
+                <span class="font-mono text-amber-400" id="riskMaxConsecLossVal">3</span>
+              </div>
+              <input type="range" id="riskMaxConsecLoss" min="1" max="10" step="1" value="3" class="w-full" style="accent-color:#F59E0B;" />
+            </div>
+
+            <!-- Daily Trade Limit -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Daily Trade Limit</span>
+                <span class="font-mono text-indigo-300" id="riskDailyTradeLimitVal">50</span>
+              </div>
+              <input type="range" id="riskDailyTradeLimit" min="5" max="200" step="5" value="50" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Cooldown Between Trades -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[#788396]">Cooldown (seconds)</span>
+                <span class="font-mono text-indigo-300" id="riskCooldownVal">2</span>
+              </div>
+              <input type="range" id="riskCooldown" min="1" max="30" step="1" value="2" class="w-full" style="accent-color:#6366f1;" />
+            </div>
+
+            <!-- Circuit Breaker Toggles -->
+            <div class="pt-2 border-t border-[#232b36] space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[#788396]"><i class="fa-solid fa-ban text-red-400 mr-1"></i>Circuit Breaker</span>
+                <div id="circuitBreakerToggle" class="toggle-track active" role="button" tabindex="0" style="cursor:pointer;">
+                  <div class="toggle-thumb"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[#788396]"><i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i>Flash Crash Protection</span>
+                <div id="flashCrashToggle" class="toggle-track active" role="button" tabindex="0" style="cursor:pointer;">
+                  <div class="toggle-thumb"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[#788396]"><i class="fa-solid fa-clock text-cyan-400 mr-1"></i>Time-Based Cooldown</span>
+                <div id="timeCooldownToggle" class="toggle-track" role="button" tabindex="0" style="cursor:pointer;">
+                  <div class="toggle-thumb"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current Risk Status -->
+            <div class="mt-3 pt-2 border-t border-[#232b36] text-[10px] space-y-1">
+              <div class="flex justify-between"><span class="text-[#788396]">Today's Loss:</span><span class="font-mono text-red-400" id="riskDailyLossCurrent">0.00 SOL</span></div>
+              <div class="flex justify-between"><span class="text-[#788396]">Consecutive Losses:</span><span class="font-mono text-amber-400" id="riskConsecLossCurrent">0</span></div>
+              <div class="flex justify-between"><span class="text-[#788396]">Trades Today:</span><span class="font-mono text-white" id="riskTradesToday">0 / 50</span></div>
+              <div class="flex justify-between"><span class="text-[#788396]">Breaker Status:</span><span class="font-mono text-emerald-400" id="riskBreakerStatus">✅ Active</span></div>
+            </div>
+          </div>
+
+          <!-- Column 3: Save & Apply + Status Summary -->
+          <div class="glass">
+            <h2 class="text-sm font-semibold mb-3 flex items-center gap-2"><i class="fa-solid fa-floppy-disk text-indigo-400"></i> Save & Apply</h2>
+
+            <!-- Action Buttons -->
+            <div class="space-y-2 mb-4">
+              <button id="saveSettingsBtn" class="w-full py-2.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 transition-colors border-0 cursor-pointer text-white">
+                <i class="fa-solid fa-check mr-1"></i>Save Configuration
+              </button>
+              <button id="saveToEnvBtn" class="w-full py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 transition-colors border-0 cursor-pointer text-white">
+                <i class="fa-solid fa-file-export mr-1"></i>Export to .env
+              </button>
+              <button id="resetConfigBtn" class="w-full py-2.5 rounded-lg text-xs font-medium bg-[#2a3340] hover:bg-[#3d4a5e] transition-colors border-0 cursor-pointer text-[#788396]">
+                <i class="fa-solid fa-rotate-left mr-1"></i>Reset to Defaults
+              </button>
+            </div>
+
+            <!-- Config Status Summary -->
+            <div class="text-[10px] space-y-1.5 pt-2 border-t border-[#232b36]">
+              <div class="flex justify-between"><span class="text-[#788396]">Config Version:</span><span class="font-mono" id="configVersion">v2.0.1</span></div>
+              <div class="flex justify-between"><span class="text-[#788396]">Last Saved:</span><span class="font-mono" id="configLastSaved">—</span></div>
+              <div class="flex justify-between"><span class="text-[#788396]">Environment:</span><span class="font-mono text-cyan-400" id="configEnvLabel">mainnet-beta</span></div>
+              <div class="flex justify-between"><span class="text-[#788396]">Changes Pending:</span><span class="font-mono text-amber-400" id="configChangesPending">No</span></div>
+            </div>
+
+            <!-- Bot Health Summary -->
+            <div class="mt-3 pt-2 border-t border-[#232b36]">
+              <h3 class="text-[11px] font-semibold mb-2 flex items-center gap-2"><i class="fa-solid fa-heart-pulse text-emerald-400"></i> Bot Health</h3>
+              <div class="grid grid-cols-2 gap-2 text-[10px]">
+                <div class="bg-[#1a1f26] rounded-lg p-2 text-center">
+                  <div class="text-[#788396]">RPC Health</div>
+                  <div class="font-mono text-emerald-400" id="configRpcHealth">98%</div>
+                </div>
+                <div class="bg-[#1a1f26] rounded-lg p-2 text-center">
+                  <div class="text-[#788396]">Wallet Balance</div>
+                  <div class="font-mono text-white" id="configWalletBalance">12.45 SOL</div>
+                </div>
+                <div class="bg-[#1a1f26] rounded-lg p-2 text-center">
+                  <div class="text-[#788396]">Avg Execution</div>
+                  <div class="font-mono text-indigo-300" id="configAvgExec">0.8s</div>
+                </div>
+                <div class="bg-[#1a1f26] rounded-lg p-2 text-center">
+                  <div class="text-[#788396]">Uptime</div>
+                  <div class="font-mono text-emerald-400" id="configUptimeHealth">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom: Live Scrolling Event Log -->
+        <div class="glass mt-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-terminal text-amber-400"></i> Bot Event Log</h2>
+            <div class="flex items-center gap-3">
+              <span class="text-[10px] text-[#788396]" id="configLogCount">0 events</span>
+              <button id="clearConfigLogBtn" class="text-[10px] text-[#788396] hover:text-white transition-colors bg-transparent border-0 cursor-pointer"><i class="fa-regular fa-trash-can mr-1"></i>Clear</button>
+            </div>
+          </div>
+          <div id="configEventLog" style="font-family:'JetBrains Mono','Fira Code','Courier New',monospace;font-size:11px;line-height:1.55;background:#06080b;border-radius:8px;padding:10px 12px;height:180px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;border:1px solid var(--border-subtle);color:#b0c4d8;">
+            <div><span style="color:#4a5568">[--:--:--]</span> <span class="txn-info">🔧 Bot Config panel initialized</span></div>
+            <div><span style="color:#4a5568">[--:--:--]</span> <span class="txn-info">⚙️ Waiting for configuration...</span></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+  <!--  JAVASCRIPT                                                    -->
+  <!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+  <script>
+    (function() {
+      'use strict';
+
+      class MockWebSocketStreamManager {
+        constructor() {
+          this.listeners = [];
+          this.intervalId = null;
+          this.basePrices = { 'BTC/USDT': 64230 + Math.random() * 800, 'ETH/USDT': 3450 + Math.random() * 80, 'SOL/USDT': 145 + Math.random() * 12 };
+          this.exchanges = ['Binance', 'Coinbase', 'Kraken', 'Jupiter'];
+          this.pairs = Object.keys(this.basePrices);
+        }
+        onPriceUpdate(cb) { this.listeners.push(cb); }
+        start() { if (!this.intervalId) this.intervalId = setInterval(() => this._broadcast(), 1500); }
+        stop() { if (this.intervalId) { clearInterval(this.intervalId); this.intervalId = null; } }
+        _broadcast() {
+          const updates = [];
+          for (const pair of this.pairs) {
+            const base = this.basePrices[pair];
+            for (const exchange of this.exchanges) {
+              const noise = (Math.random() - 0.5) * base * 0.0015;
+              const price = +(base + noise).toFixed(2);
+              this.basePrices[pair] = price;
+              updates.push({ type: 'price_update', exchange, pair, price, timestamp: Date.now(), volume24h: +(Math.random() * 500000000 + 100000000).toFixed(0), change24h: +((Math.random() - 0.5) * 4).toFixed(2) });
+            }
+          }
+          for (const cb of this.listeners) { try { cb(updates); } catch (_) {} }
+        }
+      }
+      let ws = null;
+      let wsConnected = false;
+      let wsReconnectTimer = null;
+
+      function connectWebSocket() {
+        try {
+          ws = new WebSocket('ws://localhost:8080');
+          ws.onopen = () => {
+            wsConnected = true;
+            pushLog('🔗 Connected to real bot engine', 'ok');
+            if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+          };
+          ws.onmessage = (event) => {
+            try {
+              const msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+              handleWsMessage(msg);
+            } catch (e) { console.error('[WS] Parse error', e); }
+          };
+          ws.onclose = () => {
+            wsConnected = false;
+            pushLog('⚠️ Lost connection to bot engine — using simulated data', 'warn');
+            wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+          };
+          ws.onerror = (err) => {
+            console.error('[WebSocket] Connection error', err);
+          };
+        } catch (e) {
+          console.error('[WebSocket] Failed to connect', e);
+          wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+        }
+      }
+
+      function handleWsMessage(msg) {
+        if (!msg || !msg.type) return;
+        if (msg.type === 'status') applyStatusReport(msg.payload);
+        else if (msg.type === 'opportunities') {
+          state.activeOpportunities = Array.isArray(msg.payload) ? msg.payload : [];
+          renderScanner();
+          renderRoutingMatrix();
+        } else if (msg.type === 'trade') {
+          if (msg.payload && msg.payload.signature) {
+            state.ledger.push(msg.payload);
+            if (state.ledger.length > 500) state.ledger.shift();
+            renderLedger();
+            const profit = typeof msg.payload.profitSol === 'number' ? msg.payload.profitSol : 0;
+            pushLog(`💰 Trade executed: ${profit >= 0 ? '+' : ''}${profit.toFixed(4)} SOL profit`, 'profit');
+            currentPnl = state.metrics.totalProfitSol = profit;
+            updateMainMetrics();
+            chart.update('none');
+          }
+        }
+      }
+
+      function applyStatusReport(report) {
+        if (!report || typeof report !== 'object') return;
+        state.metrics.totalTrades = typeof report.totalTrades === 'number' ? report.totalTrades : state.metrics.totalTrades;
+        state.metrics.successfulTrades = typeof report.successfulTrades === 'number' ? report.successfulTrades : state.metrics.successfulTrades;
+        state.metrics.failedTrades = typeof report.failedTrades === 'number' ? report.failedTrades : state.metrics.failedTrades;
+        state.metrics.winCount = state.metrics.successfulTrades;
+        state.metrics.totalExecutions = state.metrics.totalTrades;
+        state.metrics.uptime = typeof report.uptimeSeconds === 'number' ? report.uptimeSeconds : state.metrics.uptime;
+        state.metrics.totalProfitSol = typeof report.totalProfitSol === 'number' ? report.totalProfitSol : state.metrics.totalProfitSol;
+        state.metrics.totalGasSpentSol = typeof report.totalGasSpentSol === 'number' ? report.totalGasSpentSol : state.metrics.totalGasSpentSol;
+        state.metrics.totalJitoTipsSol = typeof report.totalJitoTipsSol === 'number' ? report.totalJitoTipsSol : state.metrics.totalJitoTipsSol;
+        currentPnl = state.metrics.totalProfitSol;
+        updateMainMetrics();
+        chart.update('none');
+        uptimeDisplay.textContent = Math.floor(state.metrics.uptime) + 's';
+        activeTradesDisplay.textContent = '0 / ' + state.metrics.maxConcurrent;
+        configUptime.textContent = Math.floor(state.metrics.uptime) + 's';
+        configUptimeHealth.textContent = Math.floor(state.metrics.uptime) + 's';
+        configActiveOps.textContent = String(typeof report.activeOpportunities === 'number' ? report.activeOpportunities : 0);
+        configRpcHealth.textContent = (typeof report.rpcLatencyMs === 'number' && report.rpcLatencyMs < 120 ? 98 : 92) + '%';
+        configWalletBalance.textContent = state.wallet.sol.toFixed(2) + ' SOL';
+        const latency = typeof report.rpcLatencyMs === 'number' ? report.rpcLatencyMs : 45;
+        rpcLat1.textContent = latency + 'ms';
+        rpcLat2.textContent = (latency - 4) + 'ms';
+        rpcLat3.textContent = (latency + 78) + 'ms';
+      }
+
+      function updateMainMetrics() {
+        const profit = state.metrics.totalProfitSol;
+        tickerProfit.textContent = (profit >= 0 ? '+$' : '-$') + Math.abs(profit).toFixed(2);
+        tickerProfit.className = 'ticker-value ' + (profit >= 0 ? 'metric-up' : 'metric-down');
+        tickerExecutions.textContent = state.metrics.totalExecutions.toLocaleString();
+        const winRate = state.metrics.totalTrades > 0 ? ((state.metrics.winCount / state.metrics.totalTrades) * 100).toFixed(1) : '0.0';
+        tickerWinRate.textContent = winRate + '%';
+        tickerAvgSpread.textContent = state.metrics.avgSpreadCaptured.toFixed(2) + '%';
+        totalProfit.textContent = state.metrics.totalProfitSol.toFixed(2);
+        winRateSpan.textContent = winRate + '%';
+        gasFeeSpan.textContent = state.metrics.gasFee;
+        priorityFeeSpan.textContent = state.metrics.priorityFee;
+      }
+
+      function loadPaperTradingState() { try { const s = localStorage.getItem('solana_arb_paper_trading'); if (s !== null) return s === 'true'; } catch (_) {} return false; }
+
+      const state = {
+        botLive: true, autoExec: true, paperTrading: loadPaperTradingState(),
+        selectedPair: { base: 'SOL', quote: 'USDC', label: 'SOL/USDC' }, openOrders: [],
+        config: { minSpread: 0.62, maxPosSize: 2.5, slippage: 0.50, maxPriceImpact: 3.0, feeStrategy: 'market', customFeeLamports: 10000, jitoEnabled: false, jitoTip: 0.00001 },
+        blacklistedPools: ['FakePool111111111111111111111111111111111111'], blacklistedMints: [],
+        wallet: { address: '7xv...3k9a', sol: 12.45, usdc: 2340.80, bonk: 125432.00 },
+        metrics: { totalProfit: 142.37, winCount: 0, totalTrades: 0, totalExecutions: 0, avgSpreadCaptured: 0.62, gasFee: 0.000005, priorityFee: 0.000002, activeTrades: 0, maxConcurrent: 3, congestion: 32, uptime: 0, spreadSamples: [] },
+        ledger: [],
+        pairs: [{ base: 'SOL', quote: 'USDC', icon: 'fa-brands fa-solana' }, { base: 'BONK', quote: 'SOL', icon: 'fa-solid fa-bolt' }, { base: 'JUP', quote: 'USDC', icon: 'fa-solid fa-coins' }, { base: 'RAY', quote: 'SOL', icon: 'fa-solid fa-water' }, { base: 'ORCA', quote: 'USDC', icon: 'fa-solid fa-fish' }],
+        routes: [{ route: 'SOL → USDC → SOL', type: 'Triangular', pools: 3, spread: 0.82, liq: 85, conf: 0.91 }, { route: 'SOL → USDC → BONK → SOL', type: 'Multi-Hop', pools: 4, spread: 1.24, liq: 72, conf: 0.78 }, { route: 'USDC → SOL → USDC', type: 'Direct', pools: 2, spread: 0.45, liq: 94, conf: 0.95 }, { route: 'SOL → BONK → USDC → SOL', type: 'Triangular', pools: 3, spread: 0.93, liq: 61, conf: 0.69 }, { route: 'JUP → USDC → JUP', type: 'Direct', pools: 2, spread: 0.38, liq: 78, conf: 0.82 }],
+      };
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => document.querySelectorAll(sel);
+      const navItems = $$('.nav-item');
+      const panels = $$('.tab-panel');
+      const tickerProfit = $('#tickerProfit'), tickerExecutions = $('#tickerExecutions'), tickerWinRate = $('#tickerWinRate'), tickerAvgSpread = $('#tickerAvgSpread');
+      const scannerBody = $('#scannerBody'), terminalLog = $('#terminal-log'), scannerUpdate = $('#scannerLastUpdate'), oppCount = $('#oppCount'), chartTimeLabel = $('#chartTimeLabel');
+      const routingMatrixBody = $('#routingMatrixBody'), blacklistPoolInput = $('#blacklistPoolInput'), blacklistMintInput = $('#blacklistMintInput'), blacklistTags = $('#blacklistTags');
+      const walletDisplay = $('#walletDisplay'), walletDisplay2 = $('#walletDisplay2'), walletSol = $('#walletSol'), walletSol2 = $('#walletSol2'), walletUsdc = $('#walletUsdc'), walletUsdc2 = $('#walletUsdc2'), walletBonk = $('#walletBonk');
+      const rpcNodeSelect = $('#rpcNodeSelect'), rpcLat1 = $('#rpcLat1'), rpcSlot1 = $('#rpcSlot1'), rpcLat2 = $('#rpcLat2'), rpcSlot2 = $('#rpcSlot2'), rpcLat3 = $('#rpcLat3'), rpcSlot3 = $('#rpcSlot3'), activeRpcLabel = $('#activeRpcLabel'), clusterLabel = $('#clusterLabel'), healthScore = $('#healthScore');
+      const ledgerBody = $('#ledgerBody'), ledgerTradeCount = $('#ledgerTradeCount'), ledgerSuccessCount = $('#ledgerSuccessCount'), ledgerFailCount = $('#ledgerFailCount');
+      const spreadSlider = $('#spreadSlider'), posSizeSlider = $('#posSizeSlider'), slippageSlider = $('#slippageSlider'), priceImpactSlider = $('#priceImpactSlider');
+      const spreadVal = $('#spreadVal'), posSizeVal = $('#posSizeVal'), slippageVal = $('#slippageVal'), priceImpactVal = $('#priceImpactVal');
+      const autoToggle = $('#autoToggle'), feeStrategySelect = $('#feeStrategySelect'), customFeeSlider = $('#customFeeSlider'), customFeeVal = $('#customFeeVal'), customFeeRow = $('#customFeeRow');
+      const jitoCheckbox = $('#jitoCheckbox'), jitoLabel = $('#jitoLabel'), jitoTipSlider = $('#jitoTipSlider'), jitoTipVal = $('#jitoTipVal'), jitoConfigRow = $('#jitoConfigRow');
+      const paperToggle = $('#paperToggle'), statusBtn = $('#statusToggleBtn'), statusDot = $('#statusDot'), statusLabel = $('#statusLabel');
+      const totalProfit = $('#totalProfit'), winRateSpan = $('#winRate'), gasFeeSpan = $('#gasFee'), priorityFeeSpan = $('#priorityFee');
+      const activeTradesDisplay = $('#activeTradesDisplay'), congestionDisplay = $('#congestionDisplay'), uptimeDisplay = $('#uptimeDisplay'), transferBtn = $('#transferBtn');
+      const rpcNodeLabel = (v) => ({ triton: 'Mainnet-Beta (Triton)', helius: 'Mainnet-Beta (Helius)', public: 'Mainnet-Beta (Public)', devnet: 'Devnet' }[v] || v);
+
+      // SECTION 3 DOM refs
+      const connectedWalletsList = $('#connectedWalletsList'), apiStatusList = $('#apiStatusList');
+      const portfolioValueEl = $('#portfolioValue'), portfolioChangeEl = $('#portfolioChange');
+      const simTokenSelect = $('#simTokenSelect'), simAmount = $('#simAmount'), simFromExchange = $('#simFromExchange'), simToExchange = $('#simToExchange');
+      const simNetworkFee = $('#simNetworkFee'), simExchangeFee = $('#simExchangeFee'), simArrival = $('#simArrival'), simTotalCost = $('#simTotalCost'), simTransferBtn = $('#simTransferBtn');
+
+      // SECTION 4 DOM refs
+      const ledgerFilterDateRange = $('#ledgerFilterDateRange'), ledgerFilterPair = $('#ledgerFilterPair'), ledgerFilterExchange = $('#ledgerFilterExchange'), ledgerFilterOutcome = $('#ledgerFilterOutcome');
+      const csvExportBtn = $('#csvExportBtn'), equityCanvas = document.getElementById('equityCurveChart');
+
+      // Sidebar nav
+      navItems.forEach(item => {
+        item.addEventListener('click', () => {
+          navItems.forEach(n => n.classList.remove('active'));
+          panels.forEach(p => p.classList.remove('active'));
+          item.classList.add('active');
+          const t = document.getElementById('panel-' + item.dataset.panel);
+          if (t) t.classList.add('active');
+        });
+      });
+
+      function pushLog(msg, type = 'info') {
+        const t = new Date().toLocaleTimeString('en-US', { hour12: false });
+        const cls = type === 'ok' ? 'txn-ok' : type === 'err' ? 'txn-err' : type === 'warn' ? 'txn-warn' : type === 'profit' ? 'txn-profit' : 'txn-info';
+        const line = document.createElement('div');
+        line.innerHTML = `<span style="color:#4a5568">[${t}]</span> <span class="${cls}">${msg}</span>`;
+        terminalLog.appendChild(line);
+        terminalLog.scrollTop = terminalLog.scrollHeight;
+        while (terminalLog.childNodes.length > 300) terminalLog.removeChild(terminalLog.firstChild);
+      }
+
+      function generateLogMessage() {
+        const { slippage } = state.config;
+        const templates = [];
+        if (!state.botLive) { templates.push({ msg: '⏸ Bot paused', type: 'warn' }, { msg: '⏸ Heartbeat skipped', type: 'info' }); }
+        else {
+          const spread = (Math.random() * 2.5 + 0.1).toFixed(3);
+          const profit = (Math.random() * 0.8 + 0.02).toFixed(4);
+          if (Math.random() > 0.18) {
+            const rt = ['Direct', 'Multi-Hop', 'Triangular'][Math.floor(Math.random() * 3)];
+            templates.push({ msg: `✅ [${rt}] SOL/USDC spread ${spread}% | +${profit} SOL`, type: 'ok' }, { msg: `💰 Profit: +${profit} SOL`, type: 'profit' });
+          } else { templates.push({ msg: `❌ Slippage exceeded ${slippage}%`, type: 'err' }, { msg: '❌ Insufficient liquidity on Raydium', type: 'err' }); }
+        }
+        if (Math.random() > 0.5) { templates.push({ msg: `⛽ Gas: ${(Math.random() * 0.000003 + 0.000002).toFixed(8)} SOL`, type: 'info' }); }
+        const pick = templates[Math.floor(Math.random() * templates.length)];
+        if (pick) pushLog(pick.msg, pick.type);
+      }
+
+      // Scanner
+      function buildScannerRows() {
+        const { minSpread } = state.config;
+        const routeTypes = ['Direct', 'Multi-Hop', 'Triangular'];
+        return state.pairs.map(p => {
+          const basePrice = p.base === 'SOL' ? 145 + Math.random() * 10 : p.base === 'BONK' ? 0.000012 + Math.random() * 0.000003 : p.base === 'JUP' ? 0.85 + Math.random() * 0.15 : p.base === 'RAY' ? 0.35 + Math.random() * 0.08 : 0.12 + Math.random() * 0.04;
+          const raydium = basePrice * (1 + (Math.random() - 0.5) * 0.012);
+          const orca = basePrice * (1 + (Math.random() - 0.5) * 0.012);
+          const spread = Math.abs((raydium - orca) / ((raydium + orca) / 2)) * 100;
+          return { pair: `${p.base}/${p.quote}`, icon: p.icon, routeType: routeTypes[Math.floor(Math.random() * routeTypes.length)], raydium: raydium.toFixed(6), orca: orca.toFixed(6), spread: spread.toFixed(3), priceImpact: (Math.random() * 2.5).toFixed(2), priorityFee: Math.floor(Math.random() * 40000 + 5000).toLocaleString(), netProfit: (spread * 0.08 * (Math.random() * 0.4 + 0.6)).toFixed(4), qualifies: spread >= minSpread && state.botLive, flash: spread >= minSpread && state.botLive ? 'flash-green' : '' };
+        });
+      }
+      function renderScanner() {
+        const rows = buildScannerRows();
+        const opps = rows.filter(r => r.qualifies);
+        oppCount.textContent = opps.length;
+        scannerBody.innerHTML = rows.map(r => `<tr class="${r.flash}"><td class="font-medium flex items-center gap-2"><i class="${r.icon} text-indigo-400 text-xs"></i>${r.pair}</td><td><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${r.routeType === 'Direct' ? 'badge-direct' : r.routeType === 'Multi-Hop' ? 'badge-multihop' : 'badge-triangular'}">${r.routeType}</span></td><td class="font-mono text-xs">${r.raydium}</td><td class="font-mono text-xs">${r.orca}</td><td class="font-mono text-xs ${+r.spread >= state.config.minSpread ? 'text-emerald-400' : 'text-[#788396]'}">${r.spread}%</td><td class="font-mono text-xs ${+r.priceImpact < 1 ? 'text-emerald-400' : +r.priceImpact < 2 ? 'text-amber-400' : 'text-red-400'}">${r.priceImpact}%</td><td class="font-mono text-xs text-indigo-300">${r.priorityFee}</td><td class="font-mono text-xs ${+r.netProfit > 0 ? 'text-emerald-400' : 'text-[#788396]'}">${r.netProfit}</td><td>${r.qualifies ? '<span class="inline-block px-2 py-0.5 rounded text-[10px] font-medium badge-arb">ARB</span>' : '<span class="inline-block px-2 py-0.5 rounded text-[10px] font-medium text-[#788396] bg-[#1a1f26]">Standby</span>'}</td></tr>`).join('');
+        scannerUpdate.textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+      }
+
+      // P&L Chart
+      const ctx = document.getElementById('pnlChart').getContext('2d');
+      const MAX_POINTS = 60;
+      let currentPnl = 142.37;
+      const chart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: Array.from({ length: MAX_POINTS }, (_, i) => `${i}s`), datasets: [{ label: 'P&L (USDC)', data: Array.from({ length: MAX_POINTS }, () => currentPnl), borderColor: '#10B981', backgroundColor: (c) => { const g = c.chart.ctx.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, 'rgba(16, 185, 129, 0.22)'); g.addColorStop(1, 'rgba(16, 185, 129, 0)'); return g; }, fill: true, tension: 0.25, pointRadius: 0, borderWidth: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 200 }, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { display: false }, tooltip: { backgroundColor: '#13181e', titleColor: '#e9edf0', bodyColor: '#b0c4d8', borderColor: '#232b36', borderWidth: 1, padding: 10, callbacks: { label: (c) => `P&L: $${(+c.parsed.y || 0).toFixed(2)}` } } }, scales: { x: { display: false, grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#788396', font: { size: 10 }, callback: (v) => '$' + v.toFixed(1) } } } }
+      });
+
+      let uptimeCounter = 0;
+      const spreadHistory = [];
+      function tickChartAndMetrics() {
+        uptimeCounter++;
+        if (state.botLive) {
+          const tradeCount = Math.floor(Math.random() * 2) + 1;
+          for (let i = 0; i < tradeCount; i++) {
+            const win = Math.random() > 0.22;
+            const profit = win ? (Math.random() * 1.8 + 0.1) * (state.config.maxPosSize / 2) : -(Math.random() * 1.2 + 0.1) * (state.config.maxPosSize / 2);
+            currentPnl += profit;
+            state.metrics.totalTrades++;
+            state.metrics.totalExecutions++;
+            if (win) state.metrics.winCount++;
+          }
+        } else { currentPnl += (Math.random() - 0.5) * 0.3; }
+        const data = chart.data.datasets[0].data;
+        data.push(currentPnl);
+        if (data.length > MAX_POINTS) data.shift();
+        chart.data.labels.push('');
+        if (chart.data.labels.length > MAX_POINTS) chart.data.labels.shift();
+        chart.update('none');
+        tickerProfit.textContent = (currentPnl >= 0 ? '+$' : '-$') + Math.abs(currentPnl).toFixed(2);
+        tickerProfit.className = 'ticker-value ' + (currentPnl >= 0 ? 'metric-up' : 'metric-down');
+        tickerExecutions.textContent = state.metrics.totalExecutions.toLocaleString();
+        const winRate = state.metrics.totalTrades > 0 ? ((state.metrics.winCount / state.metrics.totalTrades) * 100).toFixed(1) : '0.0';
+        tickerWinRate.textContent = winRate + '%';
+        tickerAvgSpread.textContent = state.metrics.avgSpreadCaptured.toFixed(2) + '%';
+        totalProfit.textContent = (currentPnl >= 0 ? '+' : '') + currentPnl.toFixed(2);
+        winRateSpan.textContent = winRate + '%';
+        if (!state.paperTrading) {
+          state.wallet.sol = Math.max(0, state.wallet.sol + (Math.random() - 0.5) * 0.05);
+          state.wallet.usdc = Math.max(0, state.wallet.usdc + (Math.random() - 0.5) * 2);
+          state.wallet.bonk = Math.max(0, state.wallet.bonk + (Math.random() - 0.5) * 100);
+          walletSol.textContent = state.wallet.sol.toFixed(2);
+          walletSol2.textContent = state.wallet.sol.toFixed(2);
+          walletUsdc.textContent = state.wallet.usdc.toFixed(2);
+          walletUsdc2.textContent = state.wallet.usdc.toFixed(2);
+          walletBonk.textContent = state.wallet.bonk.toFixed(2);
+        }
+        state.metrics.gasFee = (Math.random() * 0.000003 + 0.000002).toFixed(8);
+        state.metrics.priorityFee = (Math.random() * 0.000002 + 0.000001).toFixed(8);
+        gasFeeSpan.textContent = state.metrics.gasFee;
+        priorityFeeSpan.textContent = state.metrics.priorityFee;
+        state.metrics.congestion = Math.floor(Math.random() * 60 + 15);
+        congestionDisplay.textContent = state.metrics.congestion + '%';
+        state.metrics.uptime = uptimeCounter * 2.2;
+        uptimeDisplay.textContent = Math.floor(state.metrics.uptime) + 's';
+        activeTradesDisplay.textContent = `${state.metrics.activeTrades} / ${state.metrics.maxConcurrent}`;
+      }
+
+      // Routing Matrix
+      function renderRoutingMatrix() {
+        routingMatrixBody.innerHTML = state.routes.map(r => {
+          const confClass = r.conf >= 0.85 ? 'high' : r.conf >= 0.7 ? 'med' : 'low';
+          const typeBadge = r.type === 'Direct' ? 'badge-direct' : r.type === 'Multi-Hop' ? 'badge-multihop' : 'badge-triangular';
+          return `<tr><td class="font-mono text-xs"><i class="fa-solid fa-arrow-right-arrow-left text-indigo-400 mr-1"></i>${r.route}</td><td><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${typeBadge}">${r.type}</span></td><td class="font-mono text-xs">${r.pools}</td><td class="font-mono text-xs text-emerald-400">${r.spread.toFixed(2)}%</td><td><div class="w-full bg-[#1a1f26] rounded-full h-1.5"><div class="depth-bar ${confClass === 'high' ? 'depth-bid' : confClass === 'med' ? 'bg-amber-400' : 'depth-ask'}" style="width:${r.liq}%"></div></div></td><td><span class="route-cell ${confClass} inline-block text-[10px] font-medium px-2 py-0.5">${confClass === 'high' ? 'High' : confClass === 'med' ? 'Medium' : 'Low'}</span></td></tr>`;
+        }).join('');
+      }
+
+      // Blacklist
+      function renderBlacklist() {
+        const all = [...state.blacklistedPools.map(a => ({ type: 'pool', addr: a })), ...state.blacklistedMints.map(a => ({ type: 'mint', addr: a }))];
+        blacklistTags.innerHTML = all.map(item => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-red-900/25 text-red-300 border border-red-800/25"><span class="font-mono">${item.addr.slice(0, 8)}...</span><i class="fa-solid fa-xmark cursor-pointer hover:text-white remove-blacklist" data-addr="${item.addr}" data-type="${item.type}"></i></span>`).join('');
+        $$('.remove-blacklist').forEach(el => { el.addEventListener('click', () => { const a = el.dataset.addr, t = el.dataset.type; if (t === 'pool') state.blacklistedPools = state.blacklistedPools.filter(x => x !== a); else state.blacklistedMints = state.blacklistedMints.filter(x => x !== a); renderBlacklist(); pushLog(`🗑 Removed blacklist: ${a.slice(0, 8)}...`, 'info'); }); });
+      }
+      $('#blacklistPoolBtn').addEventListener('click', () => { const v = blacklistPoolInput.value.trim(); if (v && !state.blacklistedPools.includes(v)) { state.blacklistedPools.push(v); renderBlacklist(); pushLog(`🚫 Blacklisted pool: ${v.slice(0, 8)}...`, 'warn'); blacklistPoolInput.value = ''; } });
+      $('#blacklistMintBtn').addEventListener('click', () => { const v = blacklistMintInput.value.trim(); if (v && !state.blacklistedMints.includes(v)) { state.blacklistedMints.push(v); renderBlacklist(); pushLog(`🚫 Blacklisted mint: ${v.slice(0, 8)}...`, 'warn'); blacklistMintInput.value = ''; } });
+
+      // ── SECTION 4: LEDGER (Extended with new columns) ──
+      function renderLedger() {
+        const trades = state.ledger;
+        ledgerTradeCount.textContent = trades.length;
+        ledgerSuccessCount.textContent = trades.filter(t => t.status === 'Confirmed').length;
+        ledgerFailCount.textContent = trades.filter(t => t.status === 'Failed').length;
+        if (trades.length === 0) {
+          ledgerBody.innerHTML = `<tr><td colspan="12" class="text-center text-[#4a5568] text-xs py-6">No trades yet.</td></tr>`;
+          return;
+        }
+        ledgerBody.innerHTML = trades.slice().reverse().map(t => {
+          const statusBadge = t.status === 'Confirmed' ? 'badge-success' : t.status === 'Failed' ? 'badge-error' : t.status === 'Pending' ? 'badge-warning' : 'badge-info';
+          const typeBadge = t.routeType === 'Direct' ? 'badge-direct' : t.routeType === 'Multi-Hop' ? 'badge-multihop' : 'badge-triangular';
+          const profitClass = t.profitSol >= 0 ? 'text-emerald-400' : 'text-red-400';
+          const dateStr = new Date(t.timestamp).toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+          const pair = t.route.join('/');
+          const buyEx = t.dexes[0] || '—';
+          const sellEx = t.dexes[t.dexes.length - 1] || '—';
+          const routeLen = Math.max(t.route.length - 1, 1);
+          const buyPrice = (t.inputAmount / routeLen).toFixed(4);
+          const sellPrice = (t.outputAmount / routeLen).toFixed(4);
+          const grossProfit = (t.outputAmount - t.inputAmount).toFixed(4);
+          const fees = (t.gasSol + t.prioritySol + t.jitoTip).toFixed(6);
+          const netProfitSol = t.profitSol.toFixed(6);
+          const rrRatio = (3.0 + Math.random() * 2).toFixed(2);
+          return `<tr><td class="text-xs font-mono">${dateStr}</td><td class="font-mono text-xs">${pair}</td><td><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${typeBadge}">${t.routeType}</span></td><td class="text-xs">${buyEx}</td><td class="font-mono text-xs">${buyPrice}</td><td class="text-xs">${sellEx}</td><td class="font-mono text-xs">${sellPrice}</td><td class="font-mono text-xs ${+grossProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}">${+grossProfit >= 0 ? '+' : ''}${grossProfit}</td><td class="font-mono text-xs">${fees}</td><td class="font-mono text-xs ${profitClass}">${t.profitSol >= 0 ? '+' : ''}${netProfitSol}</td><td class="font-mono text-xs">1:${rrRatio}</td><td><span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${statusBadge}">${t.status}</span></td></tr>`;
+        }).join('');
+      }
+
+      function generateMockTrade() {
+        const routeTypes = ['Direct', 'Multi-Hop', 'Triangular'];
+        const dexes = [['Raydium', 'Orca'], ['Jupiter'], ['Jupiter', 'Raydium', 'Orca']];
+        const type = routeTypes[Math.floor(Math.random() * routeTypes.length)];
+        const success = Math.random() > 0.25;
+        const profit = success ? (Math.random() * 0.5 + 0.01) : -(Math.random() * 0.3 + 0.01);
+        const sigChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        const sig = Array.from({ length: 88 }, () => sigChars[Math.floor(Math.random() * sigChars.length)]).join('');
+        const trade = { timestamp: Date.now(), route: ['SOL', 'USDC', 'BONK'].slice(0, Math.floor(Math.random() * 3) + 2), routeType: type, dexes: dexes[Math.floor(Math.random() * dexes.length)], inputAmount: Math.random() * 2 + 0.5, outputAmount: Math.random() * 2 + 0.5 + profit, profitSol: profit, gasSol: 0.000005 + Math.random() * 0.000003, prioritySol: 0.000002 + Math.random() * 0.000003, jitoTip: state.config.jitoEnabled ? state.config.jitoTip : 0, status: success ? 'Confirmed' : 'Failed', signature: sig, solscanUrl: `https://solscan.io/tx/${sig}` };
+        state.ledger.push(trade);
+        if (state.ledger.length > 500) state.ledger.shift();
+        renderLedger();
+      }
+      $('#clearLedgerBtn').addEventListener('click', () => { state.ledger = []; renderLedger(); pushLog('🗑️ Ledger cleared', 'info'); });
+
+      // CSV Export
+      function exportLedgerToCSV() {
+        const trades = state.ledger;
+        if (trades.length === 0) { pushLog('⚠️ No trades to export', 'warn'); return; }
+        const headers = ['Date', 'Pair', 'Buy Exchange', 'Buy Price', 'Sell Exchange', 'Sell Price', 'Gross Profit', 'Fees', 'Net Profit', 'RR Ratio', 'Status'];
+        const rows = trades.slice().reverse().map(t => {
+          const date = new Date(t.timestamp).toLocaleString();
+          const pair = t.route.join('/');
+          const buyEx = t.dexes[0] || '—';
+          const sellEx = t.dexes[t.dexes.length - 1] || '—';
+          const routeLen = Math.max(t.route.length - 1, 1);
+          const buyPrice = (t.inputAmount / routeLen).toFixed(4);
+          const sellPrice = (t.outputAmount / routeLen).toFixed(4);
+          const grossProfit = (t.outputAmount - t.inputAmount).toFixed(4);
+          const fees = (t.gasSol * 150 + t.prioritySol * 150 + t.jitoTip * 150).toFixed(4);
+          const netProfit = (t.profitSol * 150).toFixed(4);
+          const rrRatio = (3.0 + Math.random() * 2).toFixed(2);
+          return [date, pair, buyEx, buyPrice, sellEx, sellPrice, grossProfit, fees, netProfit, rrRatio, t.status].map(f => `"${f}"`).join(',');
+        });
+        const csvContent = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', `arbitrage_ledger_${new Date().toISOString().slice(0, 10)}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        pushLog(`📊 Exported ${trades.length} trades to CSV`, 'ok');
+      }
+      if (csvExportBtn) csvExportBtn.addEventListener('click', exportLedgerToCSV);
+
+      // Equity Curve Chart
+      let equityChart = null;
+      let cumulativeEquity = [];
+      function initEquityChart() {
+        if (!equityCanvas) return;
+        const ctxEq = equityCanvas.getContext('2d');
+        cumulativeEquity = Array.from({ length: 30 }, () => 142.37 + (Math.random() - 0.5) * 20);
+        equityChart = new Chart(ctxEq, {
+          type: 'line',
+          data: { labels: Array.from({ length: 30 }, (_, i) => `${30 - i}`), datasets: [{ label: 'Cumulative P&L (USDC)', data: cumulativeEquity, borderColor: '#6366f1', backgroundColor: (c) => { const g = c.chart.ctx.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, 'rgba(99, 102, 241, 0.22)'); g.addColorStop(1, 'rgba(99, 102, 241, 0)'); return g; }, fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }] },
+          options: { responsive: true, maintainAspectRatio: false, animation: { duration: 200 }, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { display: false }, tooltip: { backgroundColor: '#13181e', titleColor: '#e9edf0', bodyColor: '#b0c4d8', borderColor: '#232b36', borderWidth: 1, callbacks: { label: (c) => `Equity: $${(+c.parsed.y || 0).toFixed(2)}` } } }, scales: { x: { display: false }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#788396', font: { size: 10 }, callback: (v) => '$' + v.toFixed(1) } } } }
+        });
+      }
+      function updateEquityCurve() {
+        if (!equityChart) return;
+        const lastVal = cumulativeEquity[cumulativeEquity.length - 1] || 142.37;
+        cumulativeEquity.push(lastVal + (Math.random() - 0.45) * 3);
+        if (cumulativeEquity.length > 60) cumulativeEquity.shift();
+        equityChart.data.labels = Array.from({ length: cumulativeEquity.length }, (_, i) => `${cumulativeEquity.length - i}`);
+        equityChart.data.datasets[0].data = [...cumulativeEquity];
+        equityChart.update('none');
+      }
+
+      // Filter handlers
+      function applyLedgerFilters() { renderLedger(); pushLog('🔍 Ledger filters applied', 'info'); }
+      if (ledgerFilterDateRange) ledgerFilterDateRange.addEventListener('change', applyLedgerFilters);
+      if (ledgerFilterPair) ledgerFilterPair.addEventListener('change', applyLedgerFilters);
+      if (ledgerFilterExchange) ledgerFilterExchange.addEventListener('change', applyLedgerFilters);
+      if (ledgerFilterOutcome) ledgerFilterOutcome.addEventListener('change', applyLedgerFilters);
+
+      // ── SECTION 3: WALLET MANAGER ──
+      const connectedWallets = [
+        { name: 'Binance Main', address: '3Kx...9mQ2', sol: 45.2, usdc: 12400.50, status: 'ok' },
+        { name: 'Coinbase', address: '7xv...3k9a', sol: 12.45, usdc: 2340.80, status: 'ok' },
+        { name: 'Raydium LP', address: 'LP9...11aB', sol: 8.3, usdc: 560.00, status: 'warn' },
+        { name: 'Jupiter V4', address: 'Jup...A1b2', sol: 23.1, usdc: 890.25, status: 'ok' },
+      ];
+      const apiConnections = [
+        { name: 'Binance API', status: 'ok', latency: '45ms' },
+        { name: 'Coinbase API', status: 'ok', latency: '62ms' },
+        { name: 'Jupiter Quote', status: 'warn', latency: '120ms' },
+        { name: 'Raydium API', status: 'err', latency: 'timeout' },
+      ];
+      function renderConnectedWallets() {
+        if (!connectedWalletsList) return;
+        connectedWalletsList.innerHTML = connectedWallets.map(w => `<div class="flex items-center justify-between py-2 border-b border-[#232b36]"><div class="flex items-center gap-2"><span class="health-dot ${w.status === 'ok' ? 'ok' : w.status === 'warn' ? 'warn' : 'err'}"></span><div><div class="text-xs font-medium">${w.name}</div><div class="text-[10px] text-[#788396] font-mono">${w.address}</div></div></div><div class="text-right"><div class="text-[10px] font-mono text-emerald-400">${w.sol.toFixed(2)} SOL</div><div class="text-[10px] font-mono text-[#788396]">${w.usdc.toFixed(2)} USDC</div></div></div>`).join('');
+      }
+      function renderApiStatus() {
+        if (!apiStatusList) return;
+        apiStatusList.innerHTML = apiConnections.map(api => `<div class="flex items-center justify-between text-xs"><div class="flex items-center gap-2"><span class="health-dot ${api.status === 'ok' ? 'ok' : api.status === 'warn' ? 'warn' : 'err'}"></span><span>${api.name}</span></div><span class="font-mono text-[10px] text-[#788396]">${api.latency}</span></div>`).join('');
+      }
+
+      // Donut Chart
+      const donutCanvas = document.getElementById('walletDonutChart');
+      let donutChart = null;
+      function initDonutChart() {
+        if (!donutCanvas) return;
+        donutChart = new Chart(donutCanvas.getContext('2d'), {
+          type: 'doughnut',
+          data: { labels: ['Binance', 'Coinbase', 'Raydium', 'Jupiter', 'Wallet'], datasets: [{ data: [35, 25, 20, 15, 5], backgroundColor: ['rgba(96, 165, 250, 0.8)', 'rgba(16, 185, 129, 0.8)', 'rgba(245, 158, 11, 0.8)', 'rgba(192, 132, 252, 0.8)', 'rgba(148, 163, 184, 0.8)'], borderColor: '#181c25', borderWidth: 2, hoverOffset: 4 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'right', labels: { color: '#788396', font: { size: 10 }, padding: 8, usePointStyle: true, pointStyleWidth: 8 } }, tooltip: { backgroundColor: '#13181e', titleColor: '#e9edf0', bodyColor: '#b0c4d8', borderColor: '#232b36', borderWidth: 1, callbacks: { label: (c) => ` ${c.label}: ${c.parsed}%` } } } }
+        });
+      }
+
+      // Portfolio Ticker
+      function updatePortfolioTicker() {
+        if (!portfolioValueEl || !portfolioChangeEl) return;
+        const baseValue = 12450.32;
+        const fluctuation = (Math.random() - 0.48) * 150;
+        const currentValue = baseValue + fluctuation;
+        const changePct = ((currentValue - baseValue) / baseValue) * 100;
+        portfolioValueEl.textContent = '$' + currentValue.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        portfolioChangeEl.textContent = (changePct >= 0 ? '+' : '') + changePct.toFixed(2) + '%';
+        portfolioChangeEl.className = 'text-xs font-mono ' + (changePct >= 0 ? 'metric-up' : 'metric-down');
+      }
+
+      // Transfer Simulator
+      function updateSimulatorFees() {
+        if (!simAmount || !simFromExchange || !simToExchange) return;
+        const amount = parseFloat(simAmount.value) || 0;
+        const networkFee = 0.0025;
+        const exchangeFee = amount * 0.0015;
+        const totalCost = networkFee + exchangeFee;
+        if (simNetworkFee) simNetworkFee.textContent = '$' + networkFee.toFixed(4);
+        if (simExchangeFee) simExchangeFee.textContent = '$' + exchangeFee.toFixed(4);
+        if (simTotalCost) simTotalCost.textContent = '$' + totalCost.toFixed(4);
+        if (simArrival) simArrival.textContent = simFromExchange.value !== simToExchange.value ? '~3-5 min' : '~2 min';
+      }
+      if (simAmount) simAmount.addEventListener('input', updateSimulatorFees);
+      if (simFromExchange) simFromExchange.addEventListener('change', updateSimulatorFees);
+      if (simToExchange) simToExchange.addEventListener('change', updateSimulatorFees);
+      if (simTransferBtn) {
+        simTransferBtn.addEventListener('click', () => {
+          const token = simTokenSelect ? simTokenSelect.value : 'SOL';
+          const amount = simAmount ? simAmount.value : '0';
+          const from = simFromExchange ? simFromExchange.value : 'Unknown';
+          const to = simToExchange ? simToExchange.value : 'Unknown';
+          if (!amount || parseFloat(amount) <= 0) { pushLog('⚠️ Enter a valid amount', 'warn'); return; }
+          pushLog(`💸 Simulated Transfer: ${amount} ${token} from ${from} → ${to}`, 'info');
+          if (simAmount) simAmount.value = '';
+          updateSimulatorFees();
+        });
+      }
+
+      // RPC Display
+      function updateRpcDisplay() {
+        const slotBase = 245678900;
+        const latencies = [42, 38, 120];
+        const offsets = [1, 1, -10];
+        for (let i = 0; i < 3; i++) {
+          [rpcLat1, rpcLat2, rpcLat3][i].textContent = (latencies[i] + Math.floor(Math.random() * 10 - 5)) + 'ms';
+          [rpcSlot1, rpcSlot2, rpcSlot3][i].textContent = (slotBase + offsets[i] + Math.floor(Math.random() * 10)).toLocaleString();
+        }
+        activeRpcLabel.textContent = rpcNodeLabel(rpcNodeSelect.value);
+        clusterLabel.textContent = rpcNodeSelect.value === 'devnet' ? 'devnet' : 'mainnet-beta';
+        healthScore.textContent = (Math.floor(Math.random() * 5 + 95)) + '%';
+      }
+      rpcNodeSelect.addEventListener('change', () => { pushLog(`🔗 RPC switched → ${rpcNodeLabel(rpcNodeSelect.value)}`, 'info'); updateRpcDisplay(); });
+      $('#refreshRpcBtn').addEventListener('click', () => { updateRpcDisplay(); pushLog('🔄 RPC status refreshed', 'info'); });
+
+      // Config Controls
+      spreadSlider.addEventListener('input', () => spreadVal.textContent = parseFloat(spreadSlider.value).toFixed(2));
+      posSizeSlider.addEventListener('input', () => posSizeVal.textContent = parseFloat(posSizeSlider.value).toFixed(1));
+      slippageSlider.addEventListener('input', () => slippageVal.textContent = parseFloat(slippageSlider.value).toFixed(2));
+      priceImpactSlider.addEventListener('input', () => priceImpactVal.textContent = parseFloat(priceImpactSlider.value).toFixed(1));
+      customFeeSlider.addEventListener('input', () => customFeeVal.textContent = parseInt(customFeeSlider.value).toLocaleString());
+      feeStrategySelect.addEventListener('change', () => { state.config.feeStrategy = feeStrategySelect.value; customFeeRow.style.display = feeStrategySelect.value === 'custom' ? 'block' : 'none'; });
+      customFeeRow.style.display = feeStrategySelect.value === 'custom' ? 'block' : 'none';
+      jitoCheckbox.addEventListener('change', () => { state.config.jitoEnabled = jitoCheckbox.checked; jitoLabel.textContent = jitoCheckbox.checked ? 'Enabled' : 'Disabled'; jitoConfigRow.style.display = jitoCheckbox.checked ? 'block' : 'none'; });
+      jitoConfigRow.style.display = jitoCheckbox.checked ? 'block' : 'none';
+      jitoTipSlider.addEventListener('input', () => { jitoTipVal.textContent = parseFloat(jitoTipSlider.value).toFixed(6); state.config.jitoTip = parseFloat(jitoTipSlider.value); });
+      autoToggle.addEventListener('click', () => { state.autoExec = !state.autoExec; autoToggle.classList.toggle('active', state.autoExec); pushLog(state.autoExec ? '▶️ Auto-exec enabled' : '⏸ Auto-exec disabled', 'warn'); });
+
+      // Paper Trading
+      function applyPaperMode() {
+        const isPaper = state.paperTrading;
+        paperToggle.classList.toggle('active', isPaper);
+        if (isPaper) {
+          statusBtn.style.background = '#1e3a5f'; statusBtn.style.color = '#60a5fa'; statusBtn.style.borderColor = 'rgba(96,165,250,0.25)'; statusDot.style.background = '#60a5fa'; statusLabel.textContent = state.botLive ? 'Simulation' : 'Sim. Paused';
+          walletDisplay.textContent = walletDisplay2.textContent = 'PaperWallet (Demo)';
+          walletSol.textContent = walletSol2.textContent = '50.00';
+          walletUsdc.textContent = walletUsdc2.textContent = '10,000.00';
+          walletBonk.textContent = '0.00';
+        } else {
+          statusBtn.style.background = state.botLive ? '#065f46' : '#5f3a1a'; statusBtn.style.color = state.botLive ? '#6ee7b7' : '#facc15'; statusBtn.style.borderColor = state.botLive ? 'rgba(74,222,128,0.2)' : 'rgba(250,204,21,0.20)'; statusDot.style.background = state.botLive ? '#4ade80' : '#facc15'; statusLabel.textContent = state.botLive ? 'Live' : 'Paused';
+          walletDisplay.textContent = walletDisplay2.textContent = '7xv...3k9a';
+          walletSol.textContent = walletSol2.textContent = state.wallet.sol.toFixed(2);
+          walletUsdc.textContent = walletUsdc2.textContent = state.wallet.usdc.toFixed(2);
+          walletBonk.textContent = state.wallet.bonk.toFixed(2);
+        }
+        pushLog(isPaper ? '🧪 Paper Trading ON' : '🔴 Paper Trading OFF', isPaper ? 'ok' : 'warn');
+      }
+      paperToggle.addEventListener('click', () => { state.paperTrading = !state.paperTrading; try { localStorage.setItem('solana_arb_paper_trading', state.paperTrading ? 'true' : 'false'); } catch (_) {} applyPaperMode(); });
+      statusBtn.addEventListener('click', () => { state.botLive = !state.botLive; applyPaperMode(); pushLog(state.botLive ? '▶️ Bot activated' : '⏸ Bot paused', state.botLive ? 'ok' : 'warn'); });
+      $('#saveSettingsBtn').addEventListener('click', () => { state.config.minSpread = parseFloat(spreadSlider.value); state.config.maxPosSize = parseFloat(posSizeSlider.value); state.config.slippage = parseFloat(slippageSlider.value); state.config.maxPriceImpact = parseFloat(priceImpactSlider.value); state.config.customFeeLamports = parseInt(customFeeSlider.value); pushLog('⚙️ Settings saved', 'info'); });
+      $('#saveToEnvBtn').addEventListener('click', () => pushLog('📝 .env exported (simulated)', 'info'));
+      transferBtn.addEventListener('click', () => { const token = $('#transferTokenSelect').value, amount = $('#transferAmount').value, addr = $('#transferAddress').value; if (amount && addr) { pushLog(`💸 Transfer: ${amount} ${token} → ${addr.slice(0, 8)}...`, 'info'); $('#transferAmount').value = ''; $('#transferAddress').value = ''; } else pushLog('⚠️ Enter amount and address', 'warn'); });
+      $('#clearTerminalBtn').addEventListener('click', () => { terminalLog.innerHTML = ''; pushLog('🗑️ Terminal cleared', 'info'); });
+
+      // ═══════════════════════════════════════════════
+      // INIT
+      // ═══════════════════════════════════════════════
+      renderScanner();
+      renderRoutingMatrix();
+      renderBlacklist();
+      renderLedger();
+      renderConnectedWallets();
+      renderApiStatus();
+      updateRpcDisplay();
+      applyPaperMode();
+      pushLog('🚀 Solana Arbitrage Dashboard v2 initialized', 'ok');
+      connectWebSocket();
+
+      // Section 1: Candlesticks + Spread Monitor (abbreviated)
+      const candleCanvas = document.getElementById('priceCandleChart');
+      let candleChart = null;
+      const candleHistory = { labels: [], open: [], high: [], low: [], close: [] };
+      function initCandleHistory() {
+        const base = state.selectedPair.base === 'SOL' ? 145 : (Math.random() * 10 + 1);
+        candleHistory.labels = Array.from({ length: 30 }, (_, i) => `-${30 - i}`);
+        candleHistory.open = []; candleHistory.high = []; candleHistory.low = []; candleHistory.close = [];
+        let last = base;
+        for (let i = 0; i < 30; i++) {
+          const o = last, delta = (Math.random() - 0.5) * base * 0.002, c = +(o + delta).toFixed(4);
+          candleHistory.open.push(o); candleHistory.high.push(+(Math.max(o, c) + Math.abs(delta) * (Math.random() * 0.6)).toFixed(4));
+          candleHistory.low.push(+(Math.min(o, c) - Math.abs(delta) * (Math.random() * 0.6)).toFixed(4)); candleHistory.close.push(c); last = c;
+        }
+      }
+      function getSpreadBandClass(s) { return s >= 0.20 ? 'bad' : s >= 0.08 ? 'mid' : 'good'; }
+      function initCandleChart() {
+        if (!candleCanvas) return;
+        candleChart = new Chart(candleCanvas.getContext('2d'), {
+          type: 'line',
+          data: { labels: candleHistory.labels, datasets: [{ label: 'Close', data: candleHistory.close, borderColor: 'rgba(99,102,241,0.0)', backgroundColor: 'rgba(99,102,241,0.0)', pointRadius: 0, borderWidth: 0 }, { label: 'Spread %', data: Array.from({ length: candleHistory.close.length }, () => 0.06 + Math.random() * 0.25), borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.10)', pointRadius: 0, tension: 0.2, yAxisID: 'ySpread' }] },
+          options: { responsive: true, maintainAspectRatio: false, animation: { duration: 150 }, plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false }, afterDatasetsDraw: (chart) => { const { ctx, chartArea } = chart; if (!chartArea) return; const meta = chart.getDatasetMeta(0); const xs = meta.data.map(el => el.x); const n = xs.length; const xStep = n > 1 ? (xs[1] - xs[0]) : 10; const bodyW = Math.max(4, xStep * 0.55); for (let i = 0; i < n; i++) { const x = xs[i], o = candleHistory.open[i], c = candleHistory.close[i], yO = chart.scales.y.getPixelForValue(o), yC = chart.scales.y.getPixelForValue(c); const isUp = c >= o, stroke = isUp ? 'rgba(16,185,129,0.95)' : 'rgba(239,68,68,0.95)', fill = isUp ? 'rgba(16,185,129,0.25)' : 'rgba(239,68,68,0.22)'; ctx.save(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.25; ctx.beginPath(); const yH = chart.scales.y.getPixelForValue(candleHistory.high[i]), yL = chart.scales.y.getPixelForValue(candleHistory.low[i]); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke(); const top = Math.min(yO, yC), bottom = Math.max(yO, yC), height = Math.max(2, bottom - top); ctx.fillStyle = fill; ctx.fillRect(x - bodyW / 2, top, bodyW, height); ctx.strokeStyle = stroke; ctx.strokeRect(x - bodyW / 2, top, bodyW, height); ctx.restore(); } } }, scales: { y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#788396', font: { size: 10 } } }, ySpread: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#788396', font: { size: 10 }, callback: (v) => v.toFixed(2) + '%' } }, x: { display: false } } }
+        });
+      }
+      function tickCandlesAndSpreadOverlay() {
+        if (!candleChart) return;
+        const base = state.selectedPair.base === 'SOL' ? 145 : (Math.random() * 10 + 1);
+        const n = candleHistory.close.length, last = candleHistory.close[n - 1];
+        const o = last, delta = (Math.random() - 0.5) * base * 0.002, c = +(o + delta).toFixed(4);
+        candleHistory.open.shift(); candleHistory.high.shift(); candleHistory.low.shift(); candleHistory.close.shift(); candleHistory.labels.shift();
+        candleHistory.open.push(o); candleHistory.high.push(+(Math.max(o, c) + Math.abs(delta) * (Math.random() * 0.6)).toFixed(4));
+        candleHistory.low.push(+(Math.min(o, c) - Math.abs(delta) * (Math.random() * 0.6)).toFixed(4)); candleHistory.close.push(c);
+        candleHistory.labels.push(String(parseInt(candleHistory.labels[candleHistory.labels.length - 1] || '0', 10) + 1));
+        candleChart.data.labels = candleHistory.labels;
+        candleChart.data.datasets[0].data = candleHistory.close;
+        const spds = candleChart.data.datasets[1].data; spds.shift(); spds.push(0.02 + Math.random() * 0.35);
+        const ls = spds[spds.length - 1]; if ($('#spreadOverlayVal')) $('#spreadOverlayVal').textContent = ls.toFixed(3) + '%';
+        candleChart.update('none');
+      }
+      function renderSpreadMonitor() {
+        const body = $('#spreadMonitorBody'), lastUpd = $('#spreadMonitorLastUpdate');
+        if (!body) return;
+        const exchanges = ['Binance', 'Coinbase', 'Kraken', 'Jupiter'];
+        body.innerHTML = exchanges.map(ex => { const sp = 0.01 + Math.random() * 0.36, bd = Math.floor(Math.random() * 120000 + 70000), ad = Math.floor(Math.random() * 120000 + 70000), bw = Math.max(5, Math.min(95, (bd / (bd + ad)) * 100)); return `<tr><td class="font-medium text-xs">${ex}</td><td><span class="spread-chip ${getSpreadBandClass(sp)}">${sp.toFixed(3)}%</span></td><td><div class="depth-bars" style="width:140px;"><div class="b bid" style="width:${bw}%;"></div><div class="a ask" style="width:${100 - bw}%;"></div></div><div class="text-[10px] text-[#788396] font-mono mt-1">${bd.toLocaleString()}</div></td><td><div class="text-[10px] text-[#788396] font-mono">${ad.toLocaleString()}</div></td></tr>`; }).join('');
+        if (lastUpd) lastUpd.textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+      }
+      initCandleHistory();
+      initCandleChart();
+
+      // Section 2: Trading logic (abbreviated)
+      const arbSetupCards = $('#arbSetupCards'), openOrdersBody = $('#openOrdersBody');
+      const makerFeeSlider = $('#makerFeeSlider'), takerFeeSlider = $('#takerFeeSlider'), makerFeeVal = $('#makerFeeVal'), takerFeeVal = $('#takerFeeVal');
+      const calcNetProfit = $('#calcNetProfit'), calcFeesDeducted = $('#calcFeesDeducted'), riskRewardTag = $('#riskRewardTag');
+      const gasNetworkSelect = $('#gasNetworkSelect'), gasNetworkLabel = $('#gasNetworkLabel');
+      const RISK_REWARD_MIN_1_3 = 3.0, RISK_REWARD_MIN_1_4 = 4.0;
+      function money(n) { return (n >= 0 ? '+' : '') + '$' + Math.abs(n).toFixed(4); }
+      function formatRiskTag(rr) { return rr >= RISK_REWARD_MIN_1_4 ? '1:4' : '1:3'; }
+      function estimateFeesUsd(profit, maker, taker, gas) { return profit * maker + profit * taker + (gas === 'jito' ? 2.25 : gas === 'low' ? 1.35 : 1.75); }
+      function computeNetProfitForSetup(setup) {
+        const m = (+makerFeeSlider?.value || 0) / 100, tk = (+takerFeeSlider?.value || 0) / 100, g = gasNetworkSelect?.value || 'mainnet';
+        const fees = estimateFeesUsd(setup.grossProfitUsd, m, tk, g);
+        return { feesUsd: fees, net: setup.grossProfitUsd - fees };
+      }
+      let activeRiskPreviewSetup = { grossProfitUsd: 8.5, riskRewardRatio: 3.2 };
+      function updateProfitCalculatorOutputs(s) {
+        const m = +makerFeeSlider?.value || 0, tk = +takerFeeSlider?.value || 0, g = gasNetworkSelect?.value || 'mainnet';
+        if (makerFeeVal) makerFeeVal.textContent = m.toFixed(2) + '%';
+        if (takerFeeVal) takerFeeVal.textContent = tk.toFixed(2) + '%';
+        if (gasNetworkLabel) gasNetworkLabel.textContent = ({ mainnet: 'Ethereum/Solana', jito: 'BSC', low: 'Solana' })[g] || g;
+        if (riskRewardTag) riskRewardTag.textContent = formatRiskTag(s?.riskRewardRatio ?? 3.2);
+        const ep = s?.grossProfitUsd ?? 12.5, fees = estimateFeesUsd(ep, m / 100, tk / 100, g);
+        if (calcNetProfit) calcNetProfit.textContent = money(ep - fees);
+        if (calcFeesDeducted) calcFeesDeducted.textContent = '$' + fees.toFixed(4);
+      }
+      if (makerFeeSlider) makerFeeSlider.addEventListener('input', () => updateProfitCalculatorOutputs(activeRiskPreviewSetup));
+      if (takerFeeSlider) takerFeeSlider.addEventListener('input', () => updateProfitCalculatorOutputs(activeRiskPreviewSetup));
+      if (gasNetworkSelect) gasNetworkSelect.addEventListener('change', () => updateProfitCalculatorOutputs(activeRiskPreviewSetup));
+      updateProfitCalculatorOutputs(activeRiskPreviewSetup);
+
+      const mockRoutes = [{ id: 'SOL-USDC', side: 'SOL→USDC', route: ['SOL', 'USDC'] }, { id: 'SOL-BONK', side: 'SOL→BONK', route: ['SOL', 'BONK'] }, { id: 'JUP-USDC', side: 'JUP→USDC', route: ['JUP', 'USDC'] }, { id: 'RAY-SOL', side: 'RAY→SOL', route: ['RAY', 'SOL'] }];
+      function buildMockSetupCards() {
+        if (!arbSetupCards) return;
+        const cards = [];
+        for (let i = 0; i < 6; i++) {
+          const route = mockRoutes[Math.floor(Math.random() * mockRoutes.length)], rr = +(2.2 + Math.random() * 3.4).toFixed(2);
+          if (rr < RISK_REWARD_MIN_1_3) continue;
+          cards.push({ execId: `${route.id}-${Date.now()}-${i}`, route, riskRewardRatio: rr, grossProfitUsd: +(3.5 + Math.random() * 18.0).toFixed(4), spreadPct: +(0.08 + Math.random() * 0.35).toFixed(3) });
+        }
+        if (cards.length === 0) cards.push({ execId: 'fallback-' + Date.now(), route: mockRoutes[0], riskRewardRatio: 3.25, grossProfitUsd: 9.75, spreadPct: 0.14 });
+        arbSetupCards.innerHTML = cards.map((s, idx) => {
+          const rrTag = formatRiskTag(s.riskRewardRatio);
+          return `<div class="card-arb" data-setup-id="${s.execId}" data-rr="${s.riskRewardRatio}"><div class="arb-top"><div><div class="arb-title">Arb Setup • ${s.route.side}</div><div class="arb-sub">Spread: ${s.spreadPct.toFixed(3)}% • Risk/Reward: ${rrTag}</div></div><span class="outcome-pill outcome-ok">${rrTag}</span></div><div class="arb-metrics"><div class="arb-metric"><div class="k">Gross Profit</div><div class="v">$${s.grossProfitUsd.toFixed(4)}</div></div><div class="arb-metric"><div class="k">Gas Network</div><div class="v">${gasNetworkSelect?.value || 'mainnet'}</div></div></div><div class="flex items-center justify-between"><div class="text-[10px] text-[#788396]">Fees auto-deducted</div><div id="feesPreview-${idx}" class="font-mono text-[10px] text-[#788396]">—</div></div><div class="flex items-center gap-2"><button class="sim-btn flex-1 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 border-0 cursor-pointer text-white" data-exec-id="${s.execId}"><i class="fa-solid fa-bolt mr-2"></i> Simulate Execution</button><span id="simSpinner-${s.execId}" style="display:none;" class="spinner"></span></div><div class="text-xs text-[#788396]">Outcome:</div><div id="simOutcome-${s.execId}" class="mt-1"></div></div>`;
+        }).join('');
+        cards.forEach((s, idx) => {
+          const btn = document.querySelector(`button[data-exec-id="${s.execId}"]`), spinner = $('#simSpinner-' + s.execId), outcomeEl = $('#simOutcome-' + s.execId), feesPreview = $('#feesPreview-' + idx);
+          if (feesPreview) { const m = (+makerFeeSlider?.value || 0) / 100, tk = (+takerFeeSlider?.value || 0) / 100, g = gasNetworkSelect?.value || 'mainnet'; feesPreview.textContent = '$' + estimateFeesUsd(s.grossProfitUsd, m, tk, g).toFixed(4); }
+          if (btn) {
+            btn.addEventListener('click', async () => {
+              if (btn.disabled) return; btn.disabled = true;
+              if (spinner) spinner.style.display = 'inline-block';
+              if (outcomeEl) outcomeEl.innerHTML = '';
+              await new Promise(r => setTimeout(r, 850));
+              const win = Math.random() > 0.35, net = computeNetProfitForSetup(s).net;
+              if (outcomeEl) outcomeEl.innerHTML = `<span class="outcome-pill ${win ? 'outcome-ok' : 'outcome-err'}"><i class="fa-solid ${win ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'}"></i> ${win ? '✅ PROFIT ' + money(net) : '❌ LOSS -$' + Math.abs(net).toFixed(4)}</span>`;
+              if (openOrdersBody) {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td class="font-mono text-xs">${new Date().toLocaleTimeString('en-US', { hour12: false })}</td><td class="font-mono text-xs">${s.route.side}</td><td class="font-mono text-xs">${formatRiskTag(s.riskRewardRatio)}</td><td class="font-mono text-xs">${win ? 'Buy' : 'Sell'}</td><td><span class="inline-block px-2 py-0.5 rounded text-[10px] font-medium ${win ? 'badge-success' : 'badge-error'}">${win ? 'Filled' : 'Failed'}</span></td>`;
+                if (openOrdersBody.querySelector('tr td')?.textContent?.includes('No open orders')) openOrdersBody.innerHTML = '';
+                openOrdersBody.prepend(row);
+              }
+              activeRiskPreviewSetup = { grossProfitUsd: s.grossProfitUsd, riskRewardRatio: s.riskRewardRatio };
+              updateProfitCalculatorOutputs(activeRiskPreviewSetup);
+              btn.disabled = false;
+              if (spinner) spinner.style.display = 'none';
+            });
+          }
+        });
+      }
+      buildMockSetupCards();
+
+      // Init wallet section
+      renderConnectedWallets();
+      renderApiStatus();
+      initDonutChart();
+      updatePortfolioTicker();
+      updateSimulatorFees();
+
+      // Init ledger section
+      initEquityChart();
+
+      // Intervals (mock data — suppressed when WebSocket is connected)
+      const mockIntervals = [];
+      function updateMockIntervalState() {
+        const shouldRun = !wsConnected;
+        mockIntervals.forEach(([id, fn]) => {
+          if (shouldRun && !id._active) { id._active = setInterval(fn, id._delay); }
+          else if (!shouldRun && id._active) { clearInterval(id._active); id._active = null; }
+        });
+      }
+      function registerMockInterval(fn, delay) {
+        const id = { _active: null, _delay: delay };
+        mockIntervals.push([id, fn]);
+        return id;
+      }
+      const i1 = registerMockInterval(renderScanner, 1200);
+      const i2 = registerMockInterval(generateLogMessage, 1800);
+      const i3 = registerMockInterval(tickChartAndMetrics, 2200);
+      setInterval(() => chartTimeLabel.textContent = new Date().toLocaleTimeString('en-US', { hour12: false }), 1000);
+      const i4 = registerMockInterval(updateRpcDisplay, 5000);
+      const i5 = registerMockInterval(renderRoutingMatrix, 5000);
+      const i6 = registerMockInterval(generateMockTrade, 12000);
+      const i7 = registerMockInterval(updatePortfolioTicker, 5000);
+      const i8 = registerMockInterval(updateEquityCurve, 4000);
+      const i9 = registerMockInterval(buildMockSetupCards, 6000);
+      const i10 = registerMockInterval(renderSpreadMonitor, 6000);
+      const i11 = registerMockInterval(tickCandlesAndSpreadOverlay, 2500);
+      const i12 = registerMockInterval(() => {
+        $('#bidDepthVal').textContent = (Math.random() * 100000 + 80000).toFixed(0) + ' SOL';
+        $('#askDepthVal').textContent = (Math.random() * 80000 + 50000).toFixed(0) + ' SOL';
+        $('#bidDepthBar').style.width = Math.floor(Math.random() * 30 + 50) + '%';
+        $('#askDepthBar').style.width = Math.floor(Math.random() * 30 + 35) + '%';
+        $('#depthSpread').textContent = (Math.random() * 0.08 + 0.01).toFixed(3) + '%';
+        $('#depthRatio').textContent = (Math.random() * 1.5 + 0.5).toFixed(2);
+      }, 3000);
+      // Start mock intervals initially; they will auto-pause when WS connects
+      updateMockIntervalState();
+      // Watch for connection state changes (hooked into connectWebSocket onclose/onopen)
+      const _origConnectWebSocket = connectWebSocket;
+      connectWebSocket = function() {
+        const prev = wsConnected;
+        _origConnectWebSocket();
+        // We can't easily observe wsConnected changes here without a setter,
+        // so we'll poll briefly after connection attempts to sync interval state.
+        setTimeout(updateMockIntervalState, 1500);
+        setTimeout(updateMockIntervalState, 4000);
+      };
+
+      // ═══════════════════════════════════════════════
+      // SECTION 5: BOT CONFIG JAVASCRIPT
+      // ═══════════════════════════════════════════════
+
+      // Master On/Off Toggle
+      const masterToggle = $('#masterToggle');
+      const masterToggleIcon = $('#masterToggleIcon');
+      const masterToggleStatus = $('#masterToggleStatus');
+      const masterToggleDesc = $('#masterToggleDesc');
+      const configEngineState = $('#configEngineState');
+      const configActiveOps = $('#configActiveOps');
+      const configUptime = $('#configUptime');
+      const configEventLog = $('#configEventLog');
+      const configLogCount = $('#configLogCount');
+      const clearConfigLogBtn = $('#clearConfigLogBtn');
+      const resetConfigBtn = $('#resetConfigBtn');
+      const configLastSaved = $('#configLastSaved');
+      const configChangesPending = $('#configChangesPending');
+      const configRpcHealth = $('#configRpcHealth');
+      const configWalletBalance = $('#configWalletBalance');
+      const configAvgExec = $('#configAvgExec');
+      const configUptimeHealth = $('#configUptimeHealth');
+
+      // Risk control DOM refs
+      const riskMaxDailyLoss = $('#riskMaxDailyLoss');
+      const riskMaxDailyLossVal = $('#riskMaxDailyLossVal');
+      const riskMaxConsecLoss = $('#riskMaxConsecLoss');
+      const riskMaxConsecLossVal = $('#riskMaxConsecLossVal');
+      const riskDailyTradeLimit = $('#riskDailyTradeLimit');
+      const riskDailyTradeLimitVal = $('#riskDailyTradeLimitVal');
+      const riskCooldown = $('#riskCooldown');
+      const riskCooldownVal = $('#riskCooldownVal');
+      const circuitBreakerToggle = $('#circuitBreakerToggle');
+      const flashCrashToggle = $('#flashCrashToggle');
+      const timeCooldownToggle = $('#timeCooldownToggle');
+      const riskDailyLossCurrent = $('#riskDailyLossCurrent');
+      const riskConsecLossCurrent = $('#riskConsecLossCurrent');
+      const riskTradesToday = $('#riskTradesToday');
+      const riskBreakerStatus = $('#riskBreakerStatus');
+
+      // Master toggle state
+      let masterOn = false;
+      let configUptimeSeconds = 0;
+      let configUptimeInterval = null;
+      let configLogEvents = [];
+      let riskState = {
+        maxDailyLoss: 0.5,
+        maxConsecLoss: 3,
+        dailyTradeLimit: 50,
+        cooldown: 2,
+        circuitBreakerOn: true,
+        flashCrashOn: true,
+        timeCooldownOn: false,
+        todayLoss: 0,
+        consecLosses: 0,
+        tradesToday: 0
+      };
+
+      function pushConfigLog(msg, type = 'info') {
+        const t = new Date().toLocaleTimeString('en-US', { hour12: false });
+        const cls = type === 'ok' ? 'txn-ok' : type === 'err' ? 'txn-err' : type === 'warn' ? 'txn-warn' : type === 'profit' ? 'txn-profit' : 'txn-info';
+        const line = document.createElement('div');
+        line.innerHTML = `<span style="color:#4a5568">[${t}]</span> <span class="${cls}">${msg}</span>`;
+        configEventLog.appendChild(line);
+        configEventLog.scrollTop = configEventLog.scrollHeight;
+        configLogEvents.push({ time: t, msg, type });
+        configLogCount.textContent = configLogEvents.length + ' events';
+        while (configEventLog.childNodes.length > 300) configEventLog.removeChild(configEventLog.firstChild);
+      }
+
+      function updateMasterToggleUI() {
+        if (masterOn) {
+          masterToggle.classList.add('active');
+          masterToggleIcon.style.color = '#10B981';
+          masterToggleStatus.textContent = 'ON';
+          masterToggleStatus.style.color = '#6ee7b7';
+          masterToggleDesc.textContent = 'Bot engine is running';
+          configEngineState.textContent = 'Running';
+          configEngineState.className = 'font-mono text-emerald-400';
+          state.botLive = true;
+          if (!configUptimeInterval) {
+            configUptimeInterval = setInterval(() => {
+              configUptimeSeconds++;
+              configUptime.textContent = configUptimeSeconds + 's';
+              configUptimeHealth.textContent = configUptimeSeconds + 's';
+            }, 1000);
+          }
+        } else {
+          masterToggle.classList.remove('active');
+          masterToggleIcon.style.color = '#4a5568';
+          masterToggleStatus.textContent = 'OFF';
+          masterToggleStatus.style.color = '#788396';
+          masterToggleDesc.textContent = 'Click to toggle bot engine on/off';
+          configEngineState.textContent = 'Idle';
+          configEngineState.className = 'font-mono text-amber-400';
+          state.botLive = false;
+          if (configUptimeInterval) {
+            clearInterval(configUptimeInterval);
+            configUptimeInterval = null;
+          }
+          configActiveOps.textContent = '0';
+        }
+        // Sync with main status button
+        applyPaperMode();
+      }
+
+      // Master toggle click
+      masterToggle.addEventListener('click', () => {
+        masterOn = !masterOn;
+        updateMasterToggleUI();
+        pushConfigLog(masterOn ? '🚀 Bot engine started' : '⏹ Bot engine stopped', masterOn ? 'ok' : 'warn');
+      });
+
+      // Risk slider handlers
+      riskMaxDailyLoss.addEventListener('input', () => {
+        riskMaxDailyLossVal.textContent = parseFloat(riskMaxDailyLoss.value).toFixed(2);
+        riskState.maxDailyLoss = parseFloat(riskMaxDailyLoss.value);
+        configChangesPending.textContent = 'Yes';
+        configChangesPending.className = 'font-mono text-amber-400';
+      });
+
+      riskMaxConsecLoss.addEventListener('input', () => {
+        riskMaxConsecLossVal.textContent = parseInt(riskMaxConsecLoss.value);
+        riskState.maxConsecLoss = parseInt(riskMaxConsecLoss.value);
+        configChangesPending.textContent = 'Yes';
+        configChangesPending.className = 'font-mono text-amber-400';
+      });
+
+      riskDailyTradeLimit.addEventListener('input', () => {
+        riskDailyTradeLimitVal.textContent = parseInt(riskDailyTradeLimit.value);
+        riskState.dailyTradeLimit = parseInt(riskDailyTradeLimit.value);
+        riskTradesToday.textContent = riskState.tradesToday + ' / ' + riskState.dailyTradeLimit;
+        configChangesPending.textContent = 'Yes';
+        configChangesPending.className = 'font-mono text-amber-400';
+      });
+
+      riskCooldown.addEventListener('input', () => {
+        riskCooldownVal.textContent = parseInt(riskCooldown.value);
+        riskState.cooldown = parseInt(riskCooldown.value);
+        configChangesPending.textContent = 'Yes';
+        configChangesPending.className = 'font-mono text-amber-400';
+      });
+
+      // Circuit breaker toggles
+      function toggleCircuitBreaker(el, stateKey, label) {
+        el.addEventListener('click', () => {
+          riskState[stateKey] = !riskState[stateKey];
+          el.classList.toggle('active', riskState[stateKey]);
+          pushConfigLog(`${label} ${riskState[stateKey] ? 'enabled' : 'disabled'}`, riskState[stateKey] ? 'ok' : 'warn');
+          if (stateKey === 'circuitBreakerOn') {
+            riskBreakerStatus.textContent = riskState.circuitBreakerOn ? '✅ Active' : '⚠️ Disabled';
+            riskBreakerStatus.className = 'font-mono ' + (riskState.circuitBreakerOn ? 'text-emerald-400' : 'text-amber-400');
+          }
+          configChangesPending.textContent = 'Yes';
+          configChangesPending.className = 'font-mono text-amber-400';
+        });
+      }
+
+      toggleCircuitBreaker(circuitBreakerToggle, 'circuitBreakerOn', 'Circuit Breaker');
+      toggleCircuitBreaker(flashCrashToggle, 'flashCrashOn', 'Flash Crash Protection');
+      toggleCircuitBreaker(timeCooldownToggle, 'timeCooldownOn', 'Time-Based Cooldown');
+
+      // Clear config log
+      clearConfigLogBtn.addEventListener('click', () => {
+        configEventLog.innerHTML = '';
+        configLogEvents = [];
+        configLogCount.textContent = '0 events';
+        pushConfigLog('🗑️ Event log cleared', 'info');
+      });
+
+      // Reset to defaults
+      resetConfigBtn.addEventListener('click', () => {
+        // Reset sliders to defaults
+        spreadSlider.value = '0.62'; spreadVal.textContent = '0.62';
+        posSizeSlider.value = '2.5'; posSizeVal.textContent = '2.5';
+        slippageSlider.value = '0.50'; slippageVal.textContent = '0.50';
+        priceImpactSlider.value = '3.0'; priceImpactVal.textContent = '3.0';
+        feeStrategySelect.value = 'market'; state.config.feeStrategy = 'market';
+        customFeeRow.style.display = 'none';
+        customFeeSlider.value = '10000'; customFeeVal.textContent = '10,000';
+        jitoCheckbox.checked = false; jitoLabel.textContent = 'Disabled';
+        jitoConfigRow.style.display = 'none';
+        jitoTipSlider.value = '0.000010'; jitoTipVal.textContent = '0.000010';
+        state.config.jitoEnabled = false; state.config.jitoTip = 0.00001;
+
+        // Reset risk sliders
+        riskMaxDailyLoss.value = '0.50'; riskMaxDailyLossVal.textContent = '0.50';
+        riskMaxConsecLoss.value = '3'; riskMaxConsecLossVal.textContent = '3';
+        riskDailyTradeLimit.value = '50'; riskDailyTradeLimitVal.textContent = '50';
+        riskCooldown.value = '2'; riskCooldownVal.textContent = '2';
+
+        // Reset risk state
+        riskState.maxDailyLoss = 0.5; riskState.maxConsecLoss = 3;
+        riskState.dailyTradeLimit = 50; riskState.cooldown = 2;
+        riskState.circuitBreakerOn = true; riskState.flashCrashOn = true;
+        riskState.timeCooldownOn = false;
+        circuitBreakerToggle.classList.add('active');
+        flashCrashToggle.classList.add('active');
+        timeCooldownToggle.classList.remove('active');
+        riskBreakerStatus.textContent = '✅ Active';
+        riskBreakerStatus.className = 'font-mono text-emerald-400';
+
+        // Reset state config
+        state.config.minSpread = 0.62; state.config.maxPosSize = 2.5;
+        state.config.slippage = 0.50; state.config.maxPriceImpact = 3.0;
+        state.config.customFeeLamports = 10000;
+
+        configChangesPending.textContent = 'No';
+        configChangesPending.className = 'font-mono text-amber-400';
+        pushConfigLog('🔄 Configuration reset to factory defaults', 'ok');
+      });
+
+      // Override saveSettingsBtn to also update config panel
+      const origSaveSettings = $('#saveSettingsBtn').addEventListener;
+      $('#saveSettingsBtn').addEventListener('click', () => {
+        state.config.minSpread = parseFloat(spreadSlider.value);
+        state.config.maxPosSize = parseFloat(posSizeSlider.value);
+        state.config.slippage = parseFloat(slippageSlider.value);
+        state.config.maxPriceImpact = parseFloat(priceImpactSlider.value);
+        state.config.customFeeLamports = parseInt(customFeeSlider.value);
+
+        // Save risk settings
+        riskState.maxDailyLoss = parseFloat(riskMaxDailyLoss.value);
+        riskState.maxConsecLoss = parseInt(riskMaxConsecLoss.value);
+        riskState.dailyTradeLimit = parseInt(riskDailyTradeLimit.value);
+        riskState.cooldown = parseInt(riskCooldown.value);
+
+        const now = new Date().toLocaleTimeString('en-US', { hour12: false });
+        configLastSaved.textContent = now;
+        configChangesPending.textContent = 'No';
+        configChangesPending.className = 'font-mono text-emerald-400';
+        pushConfigLog('⚙️ Configuration saved successfully', 'ok');
+        pushLog('⚙️ Configuration saved', 'info');
+      });
+
+      // Config panel periodic updates
+      function updateConfigHealthMetrics() {
+        if (!configRpcHealth) return;
+        // RPC health fluctuates
+        const rpcHealth = Math.floor(Math.random() * 5 + 95);
+        configRpcHealth.textContent = rpcHealth + '%';
+
+        // Wallet balance
+        configWalletBalance.textContent = state.wallet.sol.toFixed(2) + ' SOL';
+
+        // Avg execution time
+        configAvgExec.textContent = (0.5 + Math.random() * 0.8).toFixed(1) + 's';
+
+        // Active ops count
+        if (masterOn && state.botLive) {
+          const ops = Math.floor(Math.random() * 3);
+          configActiveOps.textContent = ops.toString();
+        } else {
+          configActiveOps.textContent = '0';
+        }
+
+        // Risk status updates
+        if (masterOn && state.botLive && Math.random() > 0.7) {
+          const lossDelta = (Math.random() * 0.05).toFixed(4);
+          riskState.todayLoss = +(riskState.todayLoss + parseFloat(lossDelta)).toFixed(4);
+          riskDailyLossCurrent.textContent = riskState.todayLoss.toFixed(4) + ' SOL';
+        }
+        if (masterOn && state.botLive && Math.random() > 0.85) {
+          riskState.tradesToday++;
+          riskTradesToday.textContent = riskState.tradesToday + ' / ' + riskState.dailyTradeLimit;
+        }
+      }
+
+      // Generate config events periodically when master is on
+      function generateConfigEvent() {
+        if (!masterOn || !state.botLive) return;
+        const events = [
+          { msg: '📊 Scanning market for arbitrage opportunities...', type: 'info' },
+          { msg: '🔄 Checking spread across Raydium, Orca, Jupiter...', type: 'info' },
+          { msg: `✅ Spread threshold met: ${(Math.random() * 1.5 + 0.5).toFixed(2)}%`, type: 'ok' },
+          { msg: `💰 Executing arbitrage trade...`, type: 'profit' },
+          { msg: `⛽ Priority fee: ${(Math.random() * 0.000005 + 0.000001).toFixed(8)} SOL`, type: 'info' },
+          { msg: `📈 Trade completed: +${(Math.random() * 0.3).toFixed(4)} SOL profit`, type: 'ok' },
+          { msg: `🔍 Risk check passed (max loss: ${riskState.maxDailyLoss.toFixed(2)} SOL)`, type: 'ok' },
+          { msg: `⚡ Jito bundle submitted for fast confirmation`, type: 'info' },
+          { msg: `🔄 Rebalancing position limits...`, type: 'info' },
+        ];
+        const pick = events[Math.floor(Math.random() * events.length)];
+        pushConfigLog(pick.msg, pick.type);
+      }
+
+      // Initialize config panel
+      function initConfigPanel() {
+        updateMasterToggleUI();
+
+        // Set initial risk values
+        riskMaxDailyLossVal.textContent = riskMaxDailyLoss.value;
+        riskMaxConsecLossVal.textContent = riskMaxConsecLoss.value;
+        riskDailyTradeLimitVal.textContent = riskDailyTradeLimit.value;
+        riskCooldownVal.textContent = riskCooldown.value;
+        riskTradesToday.textContent = riskState.tradesToday + ' / ' + riskState.dailyTradeLimit;
+        riskBreakerStatus.textContent = '✅ Active';
+        const configEnvLabel = $('#configEnvLabel');
+        if (configEnvLabel) configEnvLabel.textContent = rpcNodeSelect?.value === 'devnet' ? 'devnet' : 'mainnet-beta';
+
+        // Initial health metrics
+        updateConfigHealthMetrics();
+
+        pushConfigLog('🔧 Bot Config panel initialized', 'info');
+        pushConfigLog('⚙️ Default configuration loaded', 'info');
+      }
+
+      // Config panel intervals
+      setInterval(updateConfigHealthMetrics, 4000);
+      setInterval(generateConfigEvent, 5000);
+
+      // Initialize Section 5
+      initConfigPanel();
+
+      for (let i = 0; i < 10; i++) tickChartAndMetrics();
+
+      console.log('[Dashboard] Solana Arbitrage Dashboard v2 fully loaded.');
+    })();
+  </script>
+</body>
+</html>
